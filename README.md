@@ -1,43 +1,27 @@
-# Phishing Detection Repository Guide
+# URLPhishNet Repository Guide
 
-This repository is a collection of phishing-detection pipelines, research utilities, and experiment drivers rather than a single packaged application. The tracked codebase currently spans four related workstreams:
+This repository contains three related but distinct code paths:
 
-- a hybrid domain and CSE submission pipeline,
-- a DOM-only structural phishing pipeline,
-- a visual screenshot similarity and classification pipeline,
-- and an older multimodal HTML plus URL baseline.
+1. A hybrid phishing detection and submission pipeline for CSV and shortlist inputs.
+2. A URLPhishNet research pipeline covering multi-class, binary, adversarial-training, GAN, and OOD-detection experiments.
+3. Auxiliary DOM, HTML, and visual-similarity experiments for phishing analysis.
 
-## Scope of This README
+It is not a single linear application. Different scripts expect different datasets, produce different artifact folders, and depend on outputs from earlier experiments. This README documents every tracked file in the repository, what it is for, how it fits into the project, and how to run or reuse it.
 
-This README intentionally documents only the files that are currently tracked in git and therefore expected to be pushed with the repository. Untracked notebooks, local datasets, generated plots, temporary models, and ignored output folders are intentionally excluded.
+## Repository at a glance
 
-## Repository Structure at a Glance
+- Hybrid detector path:
+  `main.py`, `train_main.py`, `test_main.py`, `Dockerfile`, `docker-compose.yml`
+- URLPhishNet research path:
+  `train_multiclass_brand.py`, `train_binary.py`, `train_binary_adv.py`, `train_binary_paper_data.py`, `train_binary_paper_data_adv.py`, `train_binary_feat_only.py`, `train_52class_feat_only.py`, `train_binary_gan_adv.py`, `train_binary_gan_hardened.py`, `train_binary_gan_exact_paper.py`, `train_mahalanobis_ood.py`, `train_charcnn_mahalanobis_ood.py`, `train_replication_gan_test.py`, `run_52class_adversary.py`, `generate_predictions.py`, `analyze_feature_importance.py`
+- Alternative multimodal experiments:
+  `content.py`, `train_phreshphish_url.py`, `dom_tree_builder.py`, `visual_similarity_detector.py`
+- Reference and research notes:
+  `RESEARCH.md`, `DEFENSE_RESEARCH.md`, `EXPERIMENTS.md`, `docs/PhishPhresh.md`
 
-- `main.py`, `train_main.py`, `test_main.py`, `Dockerfile`, and `docker-compose.yml` form the hybrid submission-oriented pipeline.
-- `dom_tree_builder.py`, `dom_only_robust_detector.py`, `dom_tree_node_detector.py`, `dom_target_multiclass_detector.py`, `create_subsample_dataset.py`, `mlp_subsample_train.py`, and `two_stage_mlp_train.py` form the DOM-heavy research pipeline.
-- `screenshot.py`, `visual_similarity.py`, `visual_similarity_detector.py`, `visual_supervised_detector.py`, `visual_dual_train_test.py`, `compare_pgportal.py`, and `example_rotated.html` form the visual pipeline.
-- `content.py` is an older standalone multimodal training script that produces the tracked `phishing_model.pth` and `test_results.csv` artifacts.
+## Environment setup
 
-## Path Conventions Used Below
-
-All commands assume you are running from the repository root.
-
-Replace placeholder paths such as these with your own local data:
-
-- `/abs/path/to/combined_dataset.csv`
-- `/abs/path/to/shortlisting_dir`
-- `/abs/path/to/reference.html`
-- `/abs/path/to/candidate.html`
-- `./dom_unsup_features`
-- `./dom_unsup_subsample`
-- `./dom_unsup_subsample_combined`
-- `./visual_consolidated_screenshots/manifest.csv`
-- `/abs/path/to/phishing_screenshots`
-- `/abs/path/to/benign_screenshots`
-
-## Environment Setup
-
-### 1. Base Python environment
+Recommended baseline setup:
 
 ```bash
 python -m venv .venv
@@ -45,304 +29,330 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Additional packages used by some tracked scripts
-
-`requirements.txt` covers the lightweight baseline dependencies, but several tracked research scripts import additional packages that are not listed there. Install them if you plan to use the corresponding files:
+Additional packages are needed for some optional scripts but are not pinned in `requirements.txt`:
 
 ```bash
-pip install transformers opencv-python pillow playwright lightgbm xgboost psutil reportlab python-whois
-```
-
-### 3. Extra runtime prerequisites
-
-- Install Chromium for Playwright-based scripts:
-
-```bash
+pip install playwright python-whois pillow reportlab transformers opencv-python psutil
 playwright install chromium
 ```
 
-- Some DOM and screenshot scripts stream the `phreshphish/phreshphish` dataset from Hugging Face. If the dataset requires authentication in your environment, provide a token with the script's `--hf-token` argument.
-- GPU acceleration is optional. PyTorch, LightGBM, and XGBoost scripts can still run on CPU.
+Notes:
 
-## Recommended Entry Points
+- `main.py` can use Playwright, WHOIS, Pillow, and ReportLab if they are installed. It will still start without some of them, but evidence collection will be reduced.
+- `content.py` uses `psutil`.
+- `visual_similarity_detector.py` needs `transformers`, `opencv-python`, `Pillow`, and `playwright`.
+- `dom_tree_builder.py` depends on `crawl4ai`, which is listed in `requirements.txt`, but it also needs a working browser automation environment.
 
-### 1. Hybrid submission pipeline
+## External inputs and expected paths
 
-Run the full train and test flow:
+All example commands below assume:
 
 ```bash
-DATASET_PATH=/abs/path/to/combined_dataset.csv \
-SHORTLIST_DIR=/abs/path/to/shortlisting_dir \
+export REPO_ROOT=/home/vk/url-only-worktree
+cd "$REPO_ROOT"
+```
+
+The major inputs are:
+
+- Hybrid training CSV:
+  `${REPO_ROOT}/backend/dataset/combined_dataset.csv`
+  Used by `main.py` and `train_main.py` through `DATASET_PATH`.
+- Hybrid shortlist directory:
+  `${REPO_ROOT}/backend/dataset/PS-02_Shortlisting_set`
+  Used by `main.py` and `test_main.py` through `SHORTLIST_DIR`.
+- Hugging Face dataset:
+  `phreshphish/phreshphish`
+  Used by `train_multiclass_brand.py`, `content.py`, and `train_phreshphish_url.py`.
+- Sabir replication package:
+  `${REPO_ROOT}/Replication_Package/Replication_Package/Datasets/...`
+  Required by `run_52class_adversary.py`, `train_binary.py`, `train_binary_adv.py`, `train_binary_paper_data.py`, `train_binary_paper_data_adv.py`, and `train_replication_gan_test.py`.
+
+Important practical detail:
+
+- Many research scripts have no CLI flags. They use repo-relative constants inside the file. That means the easiest way to run them is to place the expected datasets in the exact folder layout they reference, then execute `python <script>.py`.
+
+## Recommended execution order
+
+### Hybrid submission workflow
+
+Run the full hybrid pipeline:
+
+```bash
+DATASET_PATH="${REPO_ROOT}/backend/dataset/combined_dataset.csv" \
+SHORTLIST_DIR="${REPO_ROOT}/backend/dataset/PS-02_Shortlisting_set" \
 python main.py
 ```
 
-Run train-only:
+Train only:
 
 ```bash
-DATASET_PATH=/abs/path/to/combined_dataset.csv python train_main.py
+DATASET_PATH="${REPO_ROOT}/backend/dataset/combined_dataset.csv" \
+python train_main.py
 ```
 
-Run test-only:
+Test only:
 
 ```bash
-SHORTLIST_DIR=/abs/path/to/shortlisting_dir python test_main.py
+SHORTLIST_DIR="${REPO_ROOT}/backend/dataset/PS-02_Shortlisting_set" \
+python test_main.py
 ```
 
-Containerized run:
+### URLPhishNet research workflow
 
-```bash
-docker build -t phishing-detection .
-docker compose up --build
-```
+Recommended order if you want to recreate the research outputs:
 
-Note: `docker-compose.yml` currently hardcodes `/app/backend/dataset/...` environment paths. Update those values or override them before relying on the compose workflow.
+1. Generate the phishphresh cache and 52-class base model:
+   `HF_TOKEN=hf_xxx python train_multiclass_brand.py`
+2. Evaluate or branch from the cached chunks:
+   `python run_52class_adversary.py`
+   `python train_binary.py`
+   `python train_binary_adv.py`
+   `python train_binary_feat_only.py`
+   `python train_52class_feat_only.py`
+   `python generate_predictions.py`
+3. Run the feature-space GAN attack:
+   `python train_binary_gan_adv.py`
+4. Run OOD and hardening experiments that depend on the GAN output:
+   `python train_mahalanobis_ood.py`
+   `python train_binary_gan_hardened.py`
+   `python train_charcnn_mahalanobis_ood.py`
+5. Run follow-on analysis:
+   `python train_binary_gan_exact_paper.py`
+   `python analyze_feature_importance.py`
+   `python train_replication_gan_test.py`
+6. If you also have the Sabir replication package training data, run the paper-data replications:
+   `python train_binary_paper_data.py`
+   `python train_binary_paper_data_adv.py`
 
-### 2. DOM-only quick comparison
+### Alternative multimodal workflow
 
-For direct HTML-to-HTML structural comparison:
-
-```bash
-python dom_only_robust_detector.py compare \
-  --reference-html /abs/path/to/reference.html \
-  --candidate-html /abs/path/to/candidate.html \
-  --reference-domain https://www.examplebank.com \
-  --candidate-domain https://secure-examplebank-login.com
-```
-
-### 3. DOM feature-store and classification workflow
-
-Extract DOM feature chunks from the dataset:
-
-```bash
-python dom_tree_node_detector.py unsup-extract \
-  --split train \
-  --feature-dir ./dom_unsup_features \
-  --batch-size 512
-```
-
-Build top-target labels and train the multiclass brand model:
-
-```bash
-python dom_target_multiclass_detector.py build-y11 \
-  --split train \
-  --chunk-files ./dom_unsup_features/train_domfeat_chunk_*.npz \
-  --mapping-path ./dom_unsup_features/top10_target_map.json
-
-python dom_target_multiclass_detector.py mc-train \
-  --feature-root ./dom_unsup_features \
-  --mapping-path ./dom_unsup_features/top10_target_map.json \
-  --model-path ./models/dom_brand.pkl \
-  --algorithm lightgbm
-```
-
-Create a balanced subsample and train a neural model:
-
-```bash
-python create_subsample_dataset.py \
-  --source-dir ./dom_unsup_features \
-  --output-dir ./dom_unsup_subsample_combined \
-  --mapping-path ./dom_unsup_features/top10_target_map.json
-
-python mlp_subsample_train.py \
-  --feature-root ./dom_unsup_subsample_combined \
-  --output-path ./models/mlp_subsample_model.pt \
-  --model-type mlp
-```
-
-### 4. Visual workflow
-
-Collect sample screenshots from the dataset:
-
-```bash
-python screenshot.py --mode one-per-class --split train --out-dir ./sample_preview
-```
-
-Train the supervised visual detector:
-
-```bash
-python visual_supervised_detector.py \
-  --mode train \
-  --phishing-dir /abs/path/to/phishing_screenshots \
-  --benign-dir /abs/path/to/benign_screenshots \
-  --model-path ./models/visual_sup_detector.pkl
-```
-
-Train the dual-task visual benchmark:
-
-```bash
-python visual_dual_train_test.py \
-  --manifest-path ./visual_consolidated_screenshots/manifest.csv \
-  --model-type extra_trees \
-  --output-model-path ./models/visual_dual_detector.pkl \
-  --report-json ./visual_dual_report.json
-```
-
-### 5. Older multimodal baseline
-
-Run the standalone HTML plus URL plus text training script:
+Run the DOM/HTML/URL model:
 
 ```bash
 python content.py
 ```
 
-This script trains from streamed data and writes `phishing_model.pth`, `test_results.csv`, and `content.log`.
+Run the phreshphish URL-only trainer that reuses `main.py` feature extraction:
 
-## Tracked File Catalog
+```bash
+python train_phreshphish_url.py
+```
 
-### Repository, Configuration, and Deployment Files
+## File-by-file catalog
 
-| File | Significance | What it does | How to use |
-| --- | --- | --- | --- |
-| `.gitignore` | Repository hygiene control | Ignores generated models, logs, JSON and NPZ outputs, screenshot folders, dataset folders, and other bulky artifacts so experiment outputs stay out of version control. | Not executable. Review it before adding new output folders or committing generated artifacts. |
-| `README.md` | Primary navigation document | Explains the tracked repository structure, major workflows, and the correct entrypoint for each pushed file. | Read this first. Update it whenever tracked entrypoints or expected data layouts change. |
-| `requirements.txt` | Base dependency manifest | Installs the core libraries used by the lighter baseline and hybrid scripts such as `torch`, `pandas`, `scikit-learn`, `datasets`, `tldextract`, and `crawl4ai`. | `pip install -r requirements.txt` |
-| `Dockerfile` | Hybrid pipeline container recipe | Builds a Python 3.10 image, installs `requirements.txt`, copies the repository into `/app`, and defaults to `python train_main.py`. | `docker build -t phishing-detection .` |
-| `docker-compose.yml` | Hybrid train and test orchestration | Defines `train` and `test` services around the Dockerfile and mounts the repository into the container. | `docker compose up --build`, or run services individually with `docker compose run --build --rm train` and `docker compose run --rm test` after fixing dataset paths. |
+In the catalog below, some entries group multiple file paths together when they belong to the same output set and share the same significance and usage pattern. Every tracked file is still named explicitly.
 
-### Documentation and Tracked Artifacts
+### Root-level source, configuration, and documentation
 
-| File | Significance | What it does | How to use |
-| --- | --- | --- | --- |
-| `technical_document.md` | Formal hybrid-method write-up | Describes the team background, problem framing, hybrid architecture, features, and deployment concept for the older CSE-oriented pipeline. | Not executable. Use it as the detailed design note for `main.py` and related hybrid files. |
-| `docs/PhishPhresh.md` | Multimodal baseline report | Summarizes the older `content.py` model, its architecture, and the tracked performance figures for the `phreshphish` dataset. | Not executable. Use it as the companion report for `content.py`, `phishing_model.pth`, and `test_results.csv`. |
-| `BRAND_WISE_METRICS.md` | Results reference | Stores per-brand metrics derived from confusion matrices for visual and DOM brand-classification experiments. | Not executable. Read it when comparing model families or preparing result summaries. |
-| `phishing_model.pth` | Tracked model artifact | Saved PyTorch checkpoint produced by the older `content.py` training pipeline. | Not directly runnable. Load it from Python with `torch.load("phishing_model.pth", map_location="cpu")` or regenerate it by running `python content.py`. |
-| `test_results.csv` | Tracked evaluation artifact | Contains row-level predictions and confidence scores from the older `content.py` evaluation flow. | Inspect it with a spreadsheet or from Python, for example `python -c "import pandas as pd; print(pd.read_csv('test_results.csv').head())"` |
+- `.gitignore`: Git ignore rules for Python bytecode, virtual environments, large cached `.npz` files, generated adversarial CSVs, compressed CSVs, `.env`, IDE files, and auto-generated stdout logs. Not runnable.
+- `README.md`: The main repository guide. Not runnable.
+- `requirements.txt`: Core Python dependency list for the baseline ML and DOM pipelines. Install with `pip install -r requirements.txt`.
+- `Dockerfile`: Minimal Python 3.10 container recipe for the hybrid detector path. Build with `docker build -t hybrid-detector .`.
+- `docker-compose.yml`: Compose definition for the hybrid train and test services. Run with `docker compose up --build` or `docker compose run --rm train`.
+- `RESEARCH.md`: Literature map and experiment context for URLPhishNet, Sabir et al., GAN attacks, and robustness comparisons. Not runnable.
+- `DEFENSE_RESEARCH.md`: Focused note on GAN-adversarial-vector detection strategies, especially quantization-artifact and OOD defenses. Not runnable.
+- `EXPERIMENTS.md`: Narrative summary of the architecture, novelty claim, and main experiment results. Not runnable.
+- `docs/PhishPhresh.md`: Short note describing the multimodal `content.py` pipeline and its earlier results. Not runnable.
 
-### Hybrid Submission Pipeline
+### Root-level runnable scripts
 
-#### `main.py`
+- `main.py`: Primary hybrid submission pipeline. It trains a 51-feature binary classifier on a local CSV, maps domains to CSE targets, optionally captures screenshots and WHOIS records, and writes final submission files. Run:
+  `DATASET_PATH="${REPO_ROOT}/backend/dataset/combined_dataset.csv" SHORTLIST_DIR="${REPO_ROOT}/backend/dataset/PS-02_Shortlisting_set" python main.py`
+- `train_main.py`: Train-only wrapper around `main.py`. It skips shortlist processing and only trains and saves the hybrid detector. Run:
+  `DATASET_PATH="${REPO_ROOT}/backend/dataset/combined_dataset.csv" python train_main.py`
+- `test_main.py`: Test-only wrapper around `main.py`. It loads `submission/hybrid_model.pkl` if available, then runs shortlist detection and submission generation. Run:
+  `SHORTLIST_DIR="${REPO_ROOT}/backend/dataset/PS-02_Shortlisting_set" python test_main.py`
+- `content.py`: Alternative multimodal phishing classifier using DOM features, URL features, and hashing-based text features. It streams `phreshphish/phreshphish`, writes checkpoint `.npz` files, trains a model, saves `phishing_model.pth`, and writes `test_results.csv`. Run:
+  `python content.py`
+  Note: the script currently contains an embedded Hugging Face token string instead of reading `HF_TOKEN` from the environment.
+- `train_phreshphish_url.py`: URL-only training pipeline that reuses `main.py`'s `FeatureExtractor`, `PhishingDataset`, and `PhishingNet`, but trains on `phreshphish/phreshphish`. It caches 51-feature chunks under `phishphresh/urls/`. Run:
+  `python train_phreshphish_url.py`
+  Note: `HF_TOKEN` is an empty constant in the file, so adjust the script or dataset access method if your environment needs authentication.
+- `dom_tree_builder.py`: Crawl4AI and BeautifulSoup utility for building a DOM tree, extracting HTML-structure features, saving tree JSON, and comparing tree structures. Its built-in example crawls `https://sbi.bank.in/` and writes `example_dom_tree.json`. Run:
+  `python dom_tree_builder.py`
+- `visual_similarity_detector.py`: Screenshot-based phishing similarity detector combining DINOv2 semantic similarity with pixel-based comparison. The built-in example captures SBI and ICICI screenshots and compares them. Run:
+  `python visual_similarity_detector.py`
+- `train_multiclass_brand.py`: Core 52-class URLPhishNet trainer. It streams and caches phishphresh chunks, builds the dual-stream CharCNN + FeatureMLP model, and writes the primary `phishphresh/multiclass_brand/` artifacts used by many later scripts. Run:
+  `HF_TOKEN=hf_xxx python train_multiclass_brand.py`
+- `run_52class_adversary.py`: Loads the trained 52-class model and evaluates it against the Sabir `DomainAdversary.csv`, `PathAdversary.csv`, and `TLDAdversary.csv` files. Run:
+  `python run_52class_adversary.py`
+  Requires the trained `phishphresh/multiclass_brand/models/` artifacts and the replication package at `${REPO_ROOT}/Replication_Package/Replication_Package/Datasets/Adversary_Dataset/`.
+- `train_binary.py`: Binary URLPhishNet baseline trained on the cached phishphresh chunks, then evaluated on the Sabir adversarial URL files. Run:
+  `python train_binary.py`
+  Requires the phishphresh chunk cache from `train_multiclass_brand.py` and the Sabir replication package.
+- `train_binary_adv.py`: Adversarially trained binary URLPhishNet using phishphresh plus Sabir adversarial URLs injected into training. Run:
+  `python train_binary_adv.py`
+  Requires the same inputs as `train_binary.py`.
+- `train_binary_paper_data.py`: Binary URLPhishNet trained on Sabir's own `Leg_Training.csv` and `Phish_Training.csv`, then compared directly against the paper's reported table. Run:
+  `python train_binary_paper_data.py`
+  Requires `${REPO_ROOT}/Replication_Package/Replication_Package/Datasets/Training_Dataset/...`.
+- `train_binary_paper_data_adv.py`: Adversarial-training version of the paper-data experiment using Sabir's normal and adversarial datasets. Run:
+  `python train_binary_paper_data_adv.py`
+  Requires the same replication-package layout as `train_binary_paper_data.py`.
+- `train_binary_feat_only.py`: Binary ablation using only the 67 structured URL features and no CharCNN branch. Run:
+  `python train_binary_feat_only.py`
+  Requires the phishphresh chunk cache and Sabir adversarial CSVs for evaluation.
+- `train_52class_feat_only.py`: 52-class ablation using only the 67 structured URL features and the class map learned by `train_multiclass_brand.py`. Run:
+  `python train_52class_feat_only.py`
+  Requires the phishphresh chunk cache and `phishphresh/multiclass_brand/models/class_map.json`.
+- `train_binary_gan_adv.py`: Feature-space GAN attack experiment based on AlEroud and Karabatis. It trains a standalone feature MLP phishing detector, trains the GAN, evaluates evasion, and writes a reusable adversarial dataset. Run:
+  `python train_binary_gan_adv.py`
+  Requires the phishphresh chunk cache.
+- `train_binary_gan_hardened.py`: Hardens the feature-only detector by retraining it on real data plus the adversarial vectors produced by `train_binary_gan_adv.py`. Run:
+  `python train_binary_gan_hardened.py`
+  Requires `binary_phishing_adv_gan/logs/adversarial_dataset.csv` to exist.
+- `train_binary_gan_exact_paper.py`: Repeats the GAN attack using the exact paper loss functions and then checks those adversarial vectors against the Mahalanobis OOD model from Exp 10. Run:
+  `python train_binary_gan_exact_paper.py`
+  Requires the phishphresh chunk cache and `binary_mahalanobis_ood/models/` artifacts from `train_mahalanobis_ood.py`.
+- `train_mahalanobis_ood.py`: FeatureMLP-only Mahalanobis OOD defense. It trains a feature-only detector, fits class-conditional Gaussians on the penultimate layer, and evaluates on GAN vectors from Exp 8. Run:
+  `python train_mahalanobis_ood.py`
+  Requires the phishphresh chunk cache and the GAN adversarial dataset from `train_binary_gan_adv.py`.
+- `train_charcnn_mahalanobis_ood.py`: Dual-stream Mahalanobis OOD defense for the full binary CharCNN + FeatureMLP model. Run:
+  `python train_charcnn_mahalanobis_ood.py`
+  Requires the phishphresh chunk cache and the GAN adversarial dataset from `train_binary_gan_adv.py`.
+- `train_replication_gan_test.py`: Cross-dataset validation of the Mahalanobis OOD defense using Sabir replication-package URLs and a replication-package-trained GAN. Run:
+  `python train_replication_gan_test.py`
+  Requires the replication package and the Exp 10 `binary_mahalanobis_ood/models/` artifacts.
+- `generate_predictions.py`: Reconstructs the 52-class test split and saves per-row predictions, including URL, true brand, predicted brand, and phishing correctness. Run:
+  `python generate_predictions.py`
+  Requires the `phishphresh/multiclass_brand/models/` artifacts and chunk cache.
+- `analyze_feature_importance.py`: Permutation-importance analysis for the Exp 13 dual-stream model. It ranks the 67 structured features by macro-F1 drop. Run:
+  `python analyze_feature_importance.py`
+  Requires `binary_charcnn_mahalanobis_ood/models/model_best.pth` and `binary_charcnn_mahalanobis_ood/models/scaler.pkl` from `train_charcnn_mahalanobis_ood.py`.
 
-- Significance: Primary hybrid orchestration script and the closest thing in the tracked repository to an end-to-end submission pipeline.
-- What it does: Trains a 51-feature PyTorch classifier for `Phishing` vs `Suspected`, applies rule-based Critical Sector Entity mapping, optionally captures screenshots and WHOIS evidence, and writes submission outputs under `PS-02_<ApplicationID>_Submission/` and `submission/`.
-- Run: `DATASET_PATH=/abs/path/to/combined_dataset.csv SHORTLIST_DIR=/abs/path/to/shortlisting_dir python main.py`
+### Root-level tracked generated artifacts
 
-#### `train_main.py`
+- `phishing_model.pth`: Saved model checkpoint produced by `content.py`. Significance: it is the trained multimodal HTML/URL/text model. Not runnable; regenerate with `python content.py`.
+- `test_results.csv`: Per-sample test output produced by `content.py`. Significance: it records true labels, predicted labels, confidence, and correctness for that pipeline. Not runnable; regenerate with `python content.py`.
+- `checkpoint_train_50000.npz`, `checkpoint_train_53000.npz`, `checkpoint_train_87861.npz`, `checkpoint_train_137861.npz`, `checkpoint_train_187861.npz`, `checkpoint_train_237861.npz`, `checkpoint_train_287861.npz`, `checkpoint_train_337861.npz`, `checkpoint_train_387861.npz`, `checkpoint_train_437861.npz`, `checkpoint_train_487861.npz`, `checkpoint_train_498255.npz`: Resumable train-split checkpoints written by `content.py`. Each file stores extracted HTML, URL, TF-IDF, and label arrays for part of the streamed dataset. Not runnable; delete them only if you want `content.py` to rebuild the train cache from scratch.
+- `checkpoint_test_50000.npz`, `checkpoint_test_100000.npz`, `checkpoint_test_113853.npz`, `checkpoint_test_163853.npz`, `checkpoint_test_168060.npz`: Resumable test-split checkpoints written by `content.py`. Same usage pattern as the train checkpoints. Not runnable.
 
-- Significance: Minimal train-only entrypoint for the hybrid pipeline.
-- What it does: Instantiates `HybridPhishingDetector` from `main.py` and calls `train_model`.
-- Run: `DATASET_PATH=/abs/path/to/combined_dataset.csv python train_main.py`
+### `phishphresh/multiclass_brand/` artifacts
 
-#### `test_main.py`
+- `phishphresh/multiclass_brand/models/model_best.pth`, `phishphresh/multiclass_brand/models/scaler.pkl`: Best 52-class URLPhishNet checkpoint and its fitted scaler from `train_multiclass_brand.py`. These are the primary research artifacts used by `run_52class_adversary.py` and `generate_predictions.py`. Not runnable; regenerate with `python train_multiclass_brand.py`.
+- `phishphresh/multiclass_brand/models/class_map.json`, `phishphresh/multiclass_brand/models/class_map.csv`: Machine-readable and tabular mappings from brand strings to class IDs for the 52-class model. Used by `train_52class_feat_only.py` and analysis scripts. Not runnable; regenerate with `python train_multiclass_brand.py`.
+- `phishphresh/multiclass_brand/logs/final_report.txt`: Final summary report from the 52-class training run. Not runnable; inspect directly or regenerate with `python train_multiclass_brand.py`.
+- `phishphresh/multiclass_brand/logs/adversarial_results.txt`: Summary adversarial evaluation report for the 52-class model. Produced by `run_52class_adversary.py`. Not runnable; regenerate with `python run_52class_adversary.py`.
+- `phishphresh/multiclass_brand/logs/adversarial_52class_Domain_Adversary.csv`, `phishphresh/multiclass_brand/logs/adversarial_52class_Path_Adversary.csv`, `phishphresh/multiclass_brand/logs/adversarial_52class_TLD_Adversary.csv`: Per-URL predictions from 52-class adversarial evaluation against Sabir's three attack sets. Not runnable; regenerate with `python run_52class_adversary.py`.
 
-- Significance: Minimal test-only entrypoint for the hybrid pipeline.
-- What it does: Loads `submission/hybrid_model.pkl` if present, scans `.xlsx` or `.csv` shortlist files, applies the hybrid detection flow, and writes submission outputs.
-- Run: `SHORTLIST_DIR=/abs/path/to/shortlisting_dir python test_main.py`
+### `multiclass_feat_only/` artifacts
 
-#### `content.py`
+- `multiclass_feat_only/models/model_best.pth`, `multiclass_feat_only/models/scaler.pkl`: Best checkpoint and scaler for the 52-class feature-only ablation from `train_52class_feat_only.py`. Not runnable; regenerate with `python train_52class_feat_only.py`.
+- `multiclass_feat_only/logs/training_log.csv`: Per-epoch training metrics for the 52-class feature-only ablation. Not runnable; regenerate with `python train_52class_feat_only.py`.
+- `multiclass_feat_only/logs/results.txt`: Final evaluation summary for the 52-class feature-only ablation. Not runnable; regenerate with `python train_52class_feat_only.py`.
 
-- Significance: Older standalone multimodal baseline preserved as a full training script.
-- What it does: Streams the `phreshphish/phreshphish` dataset, extracts DOM, URL, and hashed text features with multiprocessing, trains a fused PyTorch classifier, and writes `phishing_model.pth`, `test_results.csv`, and `content.log`.
-- Run: `python content.py`
+### `binary_phishing/` artifacts
 
-### DOM Pipeline
+- `binary_phishing/models/model_best.pth`, `binary_phishing/models/scaler.pkl`: Best checkpoint and scaler for the binary URLPhishNet baseline from `train_binary.py`. Not runnable; regenerate with `python train_binary.py`.
+- `binary_phishing/logs/run.log`, `binary_phishing/logs/stdout.log`, `binary_phishing/logs/training_log.csv`: Runtime log capture and per-epoch metrics for the binary baseline. Not runnable; regenerate with `python train_binary.py`.
+- `binary_phishing/logs/adversarial_results.txt`: Aggregate adversarial evaluation summary for the binary baseline. Not runnable; regenerate with `python train_binary.py`.
+- `binary_phishing/logs/adversarial_binary_Domain_Adversary.csv`, `binary_phishing/logs/adversarial_binary_Path_Adversary.csv`, `binary_phishing/logs/adversarial_binary_TLD_Adversary.csv`: Per-URL adversarial predictions for the binary baseline. Not runnable; regenerate with `python train_binary.py`.
 
-#### `dom_tree_builder.py`
+### `binary_phishing_adv/` artifacts
 
-- Significance: Foundational DOM parsing utility reused by multiple tracked scripts.
-- What it does: Crawls or parses HTML into an explicit DOM tree, stores node metadata, exposes parent and child traversal helpers, and provides structural comparison utilities.
-- Run: `python dom_tree_builder.py` to execute the built-in live-site demo against `https://sbi.bank.in/`; in practice this file is more often imported by other scripts.
+- `binary_phishing_adv/models/model_best.pth`, `binary_phishing_adv/models/scaler.pkl`: Best checkpoint and scaler for the adversarially trained binary URLPhishNet from `train_binary_adv.py`. Not runnable; regenerate with `python train_binary_adv.py`.
+- `binary_phishing_adv/logs/training_log.csv`: Per-epoch training metrics for the adversarially trained binary model. Not runnable; regenerate with `python train_binary_adv.py`.
+- `binary_phishing_adv/logs/adversarial_results.txt`: Aggregate adversarial evaluation summary for the adversarially trained binary model. Not runnable; regenerate with `python train_binary_adv.py`.
+- `binary_phishing_adv/logs/adversarial_binary_Domain_Adversary.csv`, `binary_phishing_adv/logs/adversarial_binary_Path_Adversary.csv`, `binary_phishing_adv/logs/adversarial_binary_TLD_Adversary.csv`: Per-URL adversarial predictions for the adversarially trained binary model. Not runnable; regenerate with `python train_binary_adv.py`.
 
-#### `dom_only_robust_detector.py`
+### `binary_paper_data/` artifacts
 
-- Significance: Smallest standalone DOM semantic comparison CLI in the repository.
-- What it does: Converts HTML into semantic DOM profiles and supports `compare`, `detect`, and `profile` subcommands for structural phishing analysis.
-- Run: `python dom_only_robust_detector.py compare --reference-html /abs/path/to/reference.html --candidate-html /abs/path/to/candidate.html --reference-domain https://www.examplebank.com --candidate-domain https://secure-examplebank-login.com`
+- `binary_paper_data/models/model_best.pth`, `binary_paper_data/models/scaler.pkl`: Best checkpoint and scaler for the binary model trained on Sabir's original training data in `train_binary_paper_data.py`. Not runnable; regenerate with `python train_binary_paper_data.py`.
+- `binary_paper_data/logs/run.log`, `binary_paper_data/logs/training_log.csv`: Runtime capture and per-epoch metrics for the paper-data binary model. Not runnable; regenerate with `python train_binary_paper_data.py`.
+- `binary_paper_data/logs/comparison_vs_table7.txt`: Direct comparison report between this model and Sabir Table 7. Not runnable; regenerate with `python train_binary_paper_data.py`.
+- `binary_paper_data/logs/adversarial_binary_Domain_Adversary.csv`, `binary_paper_data/logs/adversarial_binary_Path_Adversary.csv`, `binary_paper_data/logs/adversarial_binary_TLD_Adversary.csv`: Per-URL adversarial predictions on Sabir's three attack sets. Not runnable; regenerate with `python train_binary_paper_data.py`.
 
-#### `dom_tree_node_detector.py`
+### `binary_paper_data_adv/` artifacts
 
-- Significance: Main DOM-only experimentation CLI for binary phishing detection.
-- What it does: Extends the standalone DOM comparator with feature-store extraction, one-class unsupervised training, supervised binary training, evaluation, and single-HTML prediction.
-- Run: `python dom_tree_node_detector.py sup-train --feature-root ./dom_unsup_features --model-path ./models/dom_sup.pkl --algorithm random_forest`
+- `binary_paper_data_adv/models/model_best.pth`, `binary_paper_data_adv/models/scaler.pkl`: Best checkpoint and scaler for the paper-data adversarial-training run from `train_binary_paper_data_adv.py`. Not runnable; regenerate with `python train_binary_paper_data_adv.py`.
+- `binary_paper_data_adv/logs/run.log`, `binary_paper_data_adv/logs/training_log.csv`: Runtime capture and per-epoch metrics for the paper-data adversarial-training model. Not runnable; regenerate with `python train_binary_paper_data_adv.py`.
+- `binary_paper_data_adv/logs/comparison_vs_table7_adv.txt`: Direct comparison report against the paper's adversarial-training rows. Not runnable; regenerate with `python train_binary_paper_data_adv.py`.
+- `binary_paper_data_adv/logs/adversarial_binary_Domain_Adversary.csv`, `binary_paper_data_adv/logs/adversarial_binary_Path_Adversary.csv`, `binary_paper_data_adv/logs/adversarial_binary_TLD_Adversary.csv`: Per-URL adversarial predictions for the paper-data adversarially trained model. Not runnable; regenerate with `python train_binary_paper_data_adv.py`.
 
-#### `dom_target_multiclass_detector.py`
+### `binary_feat_only/` artifacts
 
-- Significance: Main DOM brand-classification CLI for top-target multiclass experiments.
-- What it does: Builds top-target mappings, creates `y11` sidecar labels for feature chunks, trains multiclass models such as Random Forest, Extra Trees, XGBoost, and LightGBM, evaluates them, and predicts a target brand from one HTML file.
-- Run: `python dom_target_multiclass_detector.py mc-train --feature-root ./dom_unsup_features --mapping-path ./dom_unsup_features/top10_target_map.json --model-path ./models/dom_brand.pkl --algorithm lightgbm`
+- `binary_feat_only/models/model_best.pth`, `binary_feat_only/models/scaler.pkl`: Best checkpoint and scaler for the binary feature-only ablation from `train_binary_feat_only.py`. Not runnable; regenerate with `python train_binary_feat_only.py`.
+- `binary_feat_only/logs/training_log.csv`: Per-epoch metrics for the feature-only ablation. Not runnable; regenerate with `python train_binary_feat_only.py`.
+- `binary_feat_only/logs/adversarial_results.txt`: Aggregate adversarial evaluation summary for the feature-only binary ablation. Not runnable; regenerate with `python train_binary_feat_only.py`.
+- `binary_feat_only/logs/adversarial_binary_Domain_Adversary.csv`, `binary_feat_only/logs/adversarial_binary_Path_Adversary.csv`, `binary_feat_only/logs/adversarial_binary_TLD_Adversary.csv`: Per-URL adversarial predictions for the feature-only binary ablation. Not runnable; regenerate with `python train_binary_feat_only.py`.
 
-#### `dummy.py`
+### `binary_phishing_adv_gan/` artifacts
 
-- Significance: Preserved older snapshot of the DOM binary pipeline.
-- What it does: Implements an earlier version of the DOM semantic profiler plus unsupervised and supervised training commands similar to `dom_tree_node_detector.py`, but with a narrower CLI and more rigid assumptions.
-- Run: `python dummy.py sup-train --train-chunks ./dom_unsup_features/train_domfeat_chunk_00000.npz --model-path ./models/dom_dummy.pkl`
+- `binary_phishing_adv_gan/models/feature_mlp_pd.pth`, `binary_phishing_adv_gan/models/pd_scaler.pkl`: Standalone feature-only phishing detector and scaler used as the GAN target in `train_binary_gan_adv.py`. Not runnable; regenerate with `python train_binary_gan_adv.py`.
+- `binary_phishing_adv_gan/models/gan_generator.pth`: Trained GAN generator from `train_binary_gan_adv.py`. Not runnable; regenerate with `python train_binary_gan_adv.py`.
+- `binary_phishing_adv_gan/logs/run.log`: Runtime log for the GAN attack experiment. Not runnable; regenerate with `python train_binary_gan_adv.py`.
+- `binary_phishing_adv_gan/logs/gan_training_loss.csv`: GAN training curve for the attack experiment. Not runnable; regenerate with `python train_binary_gan_adv.py`.
+- `binary_phishing_adv_gan/logs/pd_evasion_report.txt`: Summary evasion report showing how well the GAN fools the target detector. Not runnable; regenerate with `python train_binary_gan_adv.py`.
 
-#### `create_subsample_dataset.py`
+### `binary_gan_hardened/` artifacts
 
-- Significance: Dataset-construction utility for later DOM neural experiments.
-- What it does: Merges existing train and test feature chunks, remaps the known targets, caps the unknown class, enforces class and binary balance rules, and writes a new balanced feature store plus metadata.
-- Run: `python create_subsample_dataset.py --source-dir ./dom_unsup_features --output-dir ./dom_unsup_subsample_combined --mapping-path ./dom_unsup_features/top10_target_map.json`
+- `binary_gan_hardened/models/hardened_mlp.pth`, `binary_gan_hardened/models/scaler.pkl`: Hardened feature-only detector and scaler trained on real plus GAN adversarial vectors by `train_binary_gan_hardened.py`. Not runnable; regenerate with `python train_binary_gan_hardened.py`.
+- `binary_gan_hardened/logs/run.log`, `binary_gan_hardened/logs/stdout_exact_paper.log`, `binary_gan_hardened/logs/training_metrics.csv`: Runtime capture and epoch-level metrics for the hardened detector. Not runnable; regenerate with `python train_binary_gan_hardened.py`.
 
-#### `mlp_subsample_train.py`
+### `binary_gan_exact_paper/` artifacts
 
-- Significance: Main neural baseline for training on the balanced DOM subsample.
-- What it does: Loads chunked DOM features, optionally collapses to top known classes plus unknown, trains either an `mlp` or `cnn1d` head, and supports weighted sampling, balanced batches, synthetic oversampling, and class-threshold tuning.
-- Run: `python mlp_subsample_train.py --feature-root ./dom_unsup_subsample_combined --output-path ./models/mlp_subsample_model.pt --model-type mlp`
+- `binary_gan_exact_paper/models/feature_mlp_pd.pth`, `binary_gan_exact_paper/models/pd_scaler.pkl`: Target feature-only detector and scaler trained inside the exact-paper-loss GAN experiment. Not runnable; regenerate with `python train_binary_gan_exact_paper.py`.
+- `binary_gan_exact_paper/models/gan_generator.pth`: GAN generator trained with the exact AlEroud loss equations. Not runnable; regenerate with `python train_binary_gan_exact_paper.py`.
+- `binary_gan_exact_paper/logs/run.log`, `binary_gan_exact_paper/logs/stdout_exact_paper.log`: Runtime logs for the exact-paper-loss GAN experiment. Not runnable; regenerate with `python train_binary_gan_exact_paper.py`.
+- `binary_gan_exact_paper/logs/gan_training_reward.csv`: Paper-style reward trace for the exact-loss GAN training run. Not runnable; regenerate with `python train_binary_gan_exact_paper.py`.
+- `binary_gan_exact_paper/logs/pd_evasion_report.txt`: Evasion summary for the exact-paper-loss GAN. Not runnable; regenerate with `python train_binary_gan_exact_paper.py`.
 
-#### `two_stage_mlp_train.py`
+### `binary_mahalanobis_ood/` artifacts
 
-- Significance: More advanced DOM neural experiment than the single-stage MLP baseline.
-- What it does: Trains a two-stage pipeline where stage 1 separates known vs unknown and stage 2 resolves the brand among known classes, with targeted boundary-focused synthetic oversampling and threshold search.
-- Run: `python two_stage_mlp_train.py --feature-root ./dom_unsup_subsample --subsample-test-feature-root ./dom_unsup_subsample --test-feature-root ./dom_unsup_features --output-path ./models/two_stage_mlp_model.pt`
+- `binary_mahalanobis_ood/models/feature_mlp.pth`, `binary_mahalanobis_ood/models/scaler.pkl`, `binary_mahalanobis_ood/models/mahalanobis_params.pkl`: Trained feature-only detector, scaler, and fitted Mahalanobis means/precision/threshold from `train_mahalanobis_ood.py`. These are reused by `train_binary_gan_exact_paper.py` and `train_replication_gan_test.py`. Not runnable; regenerate with `python train_mahalanobis_ood.py`.
+- `binary_mahalanobis_ood/logs/run.log`, `binary_mahalanobis_ood/logs/stdout_exact_paper.log`, `binary_mahalanobis_ood/logs/training_metrics.csv`: Runtime capture and epoch-level training metrics for the Mahalanobis OOD experiment. Not runnable; regenerate with `python train_mahalanobis_ood.py`.
+- `binary_mahalanobis_ood/logs/ood_report.txt`: Summary report for real-data accuracy and GAN OOD detection performance. Not runnable; regenerate with `python train_mahalanobis_ood.py`.
 
-### Visual Pipeline
+### `binary_replication_gan_test/` artifacts
 
-#### `screenshot.py`
+- `binary_replication_gan_test/models/gan_generator_reppack.pth`: GAN generator trained on the Sabir replication-package phishing features for the cross-dataset validation study in `train_replication_gan_test.py`. Not runnable; regenerate with `python train_replication_gan_test.py`.
+- `binary_replication_gan_test/logs/run.log`: Runtime log for the cross-dataset validation experiment. Not runnable; regenerate with `python train_replication_gan_test.py`.
+- `binary_replication_gan_test/logs/gan_training_loss.csv`: GAN training curve for the replication-package GAN. Not runnable; regenerate with `python train_replication_gan_test.py`.
+- `binary_replication_gan_test/logs/eval_A_real_urls.txt`, `binary_replication_gan_test/logs/eval_B_gan_vectors.txt`, `binary_replication_gan_test/logs/eval_C_sabir_adversarial.txt`: Three separate evaluation reports for real Sabir URLs, replication-package GAN vectors, and Sabir adversarial URLs. Not runnable; regenerate with `python train_replication_gan_test.py`.
 
-- Significance: Screenshot acquisition utility for the visual pipeline.
-- What it does: Either pulls one benign and one phishing HTML sample from the Hugging Face dataset and renders screenshots, or scans live URLs, keeps only reachable pages, and writes screenshot logs as CSV and JSONL.
-- Run: `python screenshot.py --mode one-per-class --split train --out-dir ./sample_preview`
+### `feature_importance/` artifacts
 
-#### `visual_similarity.py`
+- `feature_importance/logs/run.log`: Runtime log for the permutation-importance run. Not runnable; regenerate with `python analyze_feature_importance.py`.
+- `feature_importance/logs/permutation_importance.csv`: Ranked per-feature importance values for the 67 structured URL features. Not runnable; regenerate with `python analyze_feature_importance.py`.
+- `feature_importance/logs/feature_importance_report.txt`: Human-readable summary of the permutation-importance results. Not runnable; regenerate with `python analyze_feature_importance.py`.
 
-- Significance: Main pairwise visual comparison demo and reusable implementation.
-- What it does: Combines DINOv2 semantic similarity, region similarity, pixel-based comparison, SSIM, and optional rotation correction to compare screenshots or URLs.
-- Run: `python visual_similarity.py`
+## Practical notes before you run anything
 
-#### `visual_similarity_detector.py`
+- The hybrid pipeline and the research pipeline are separate. Training one does not automatically prepare the other.
+- `train_multiclass_brand.py` is the main entry point for generating the phishphresh `.npz` cache that many later experiments consume.
+- Several research scripts assume `${REPO_ROOT}/Replication_Package/Replication_Package/Datasets/` exists, but that directory is not committed here.
+- `requirements.txt` is enough for the core training code, not for every optional browser, PDF, or vision-based feature in the repo.
+- Most model, scaler, and report files in subdirectories are outputs, not hand-authored source files. They should be regenerated by rerunning the script that owns them rather than edited directly.
 
-- Significance: Tracked duplicate of `visual_similarity.py` kept under an alternate filename.
-- What it does: Provides the same screenshot capture, DINOv2 comparison, and rotation-invariant visual detection logic as `visual_similarity.py`.
-- Run: `python visual_similarity_detector.py`
+## Quick command index
 
-#### `visual_supervised_detector.py`
+```bash
+# Hybrid detector
+DATASET_PATH="${REPO_ROOT}/backend/dataset/combined_dataset.csv" \
+SHORTLIST_DIR="${REPO_ROOT}/backend/dataset/PS-02_Shortlisting_set" \
+python main.py
 
-- Significance: Supervised screenshot-based phishing classifier.
-- What it does: Recursively discovers `clean_js_on.jpg` screenshots under phishing and benign roots, extracts DINOv2 embeddings, trains one of several classifiers, and supports benchmark, predict, and compare modes.
-- Run: `python visual_supervised_detector.py --mode train --phishing-dir /abs/path/to/phishing_screenshots --benign-dir /abs/path/to/benign_screenshots --model-path ./models/visual_sup_detector.pkl`
+# 52-class URLPhishNet
+HF_TOKEN=hf_xxx python train_multiclass_brand.py
 
-#### `visual_dual_train_test.py`
+# Binary baseline
+python train_binary.py
 
-- Significance: Main visual multiclass plus binary benchmarking script.
-- What it does: Reads a consolidated screenshot manifest, extracts DINOv2 features, trains either classical models or neural heads, and reports both phishing detection and brand classification quality.
-- Run: `python visual_dual_train_test.py --manifest-path ./visual_consolidated_screenshots/manifest.csv --model-type extra_trees --output-model-path ./models/visual_dual_detector.pkl --report-json ./visual_dual_report.json`
+# Binary adversarial training
+python train_binary_adv.py
 
-#### `compare_pgportal.py`
+# Feature-only GAN attack
+python train_binary_gan_adv.py
 
-- Significance: Focused visual demo script for one manual comparison case.
-- What it does: Uses `visual_similarity_detector.py` to compare a reference PG portal screenshot against a rendered HTML version and prints DINOv2, pixel, and combined similarity outputs plus attention maps.
-- Run: `python compare_pgportal.py`
+# Feature-space Mahalanobis OOD defense
+python train_mahalanobis_ood.py
 
-#### `example_rotated.html`
+# Dual-stream Mahalanobis OOD defense
+python train_charcnn_mahalanobis_ood.py
 
-- Significance: Demo asset for rotation-invariant visual comparison.
-- What it does: Provides the rotated local HTML page used by the direct-run visual similarity demo to test whether rotation correction improves similarity scoring.
-- Run or use: Open it directly in a browser, or keep it in place when running `python visual_similarity.py` or `python visual_similarity_detector.py`.
+# Feature importance on Exp 13
+python analyze_feature_importance.py
 
-## Important Notes and Caveats
-
-- `visual_similarity.py` and `visual_similarity_detector.py` are effectively duplicate implementations. In direct-run mode they use live screenshot capture and also rely on `example_rotated.html`.
-- The direct visual demo currently references `example_rotated.html` through the absolute path `/home/vk/Phishing_Detection/example_rotated.html`. If you move the repository, update that path inside the script before running the demo.
-- `compare_pgportal.py` expects local inputs named `./screenshots/pgportal.png` and `./example-pgportal.html`, but those inputs are not tracked in the repository. The script will not run successfully on a clean clone until you provide them.
-- Most DOM training scripts expect feature stores such as `./dom_unsup_features` or `./dom_unsup_subsample*`, but those data directories are intentionally ignored by git and must be created locally.
-- The compose workflow is only for the older hybrid pipeline. The DOM and visual research scripts are meant to be run directly in Python.
-
-## Suggested Reading Order
-
-If you are new to the repository, use this order:
-
-1. Read `README.md` for the high-level map.
-2. Use `main.py` if you want the hybrid submission-style flow.
-3. Use `dom_only_robust_detector.py` or `dom_tree_node_detector.py` if you want DOM-only work.
-4. Use `visual_supervised_detector.py` or `visual_dual_train_test.py` if you want screenshot-based work.
-5. Read `technical_document.md`, `docs/PhishPhresh.md`, and `BRAND_WISE_METRICS.md` when you need deeper background or reported results.
+# DOM experiment
+python content.py
+```
