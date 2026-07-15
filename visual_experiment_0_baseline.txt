@@ -1,0 +1,258 @@
+======================================================================
+  VISUAL EXPERIMENT 0 — BASELINE ACCURACY REPORT
+  Method   : Direct Screenshot Classification  (Case 2)
+  Backbone : facebook/dinov2-base  →  3072-d descriptor
+  Models   : Logistic Regression · Random Forest · Extra Trees · Gradient Boosting
+  Dataset  : Phishpedia  (phish_sample_30k + benign_sample_30k)
+  Generated: 2026-06-30 12:10:27
+======================================================================
+
+PURPOSE
+-------
+Experiment 0 baseline for the visual detection module.
+Implements Case 2 (Direct Screenshot Classification) from the methodology.
+Four classifiers are trained on DINOv2 3072-d visual descriptors.
+All future visual experiments must beat these numbers.
+
+Samples used : 58,992  (29,496 phishing / 29,496 benign)
+Available    : 29,496 phishing  /  30,649 benign  on disk
+
+
+======================================================================
+  SECTION 0 — DATASET
+======================================================================
+    Dataset                                      Phishpedia (USENIX 2021)
+    Phishing folder                              /Users/vijaysamuel/Documents/Phishing_Detection/phish_sample_30k
+    Benign folder                                /Users/vijaysamuel/Documents/Phishing_Detection/benign_sample_30k
+    Phishing available                           29,496  (BrandName+timestamp folders, shot.png)
+    Benign available                             30,649  (BrandName+timestamp folders, shot.png)
+    Used this run                                58,992  (0 per class, balanced)
+    Feature cache                                /Users/vijaysamuel/Documents/Phishing_Detection/visual_exp0_features.npz
+
+Folder structure:
+  phish_sample_30k/
+    BrandName+YYYY-MM-DD-HH`MM`SS/
+      shot.png          ← screenshot used for feature extraction
+      info.txt          ← original URL
+      html.txt          ← raw HTML  (used in later experiments)
+  benign_sample_30k/
+    BrandName+YYYY-MM-DD-HH`MM`SS/
+      shot.png
+
+Brand examples in phishing set:
+  Outlook, Google Inc., PayPal Inc., 1&1 Ionos, ...
+These are the brands being impersonated by phishing pages.
+
+
+======================================================================
+  SECTION 1 — VISUAL FEATURE DESCRIPTOR  (3072 dimensions)
+======================================================================
+
+Backbone    : facebook/dinov2-base
+Parameters  : 86 million
+Pretrained  : LVD-142M  (142 million images, self-supervised)
+Input size  : 224 × 224 px  (processor handles resize)
+Token layout: 1 CLS token + 196 patch tokens  (14×14 spatial grid)
+
+Descriptor construction  (Algorithm 4 from methodology):
+┌──────────────────┬───────┬─────────────────────────────────────────┐
+│ Component        │  Dims │ What it captures                        │
+├──────────────────┼───────┼─────────────────────────────────────────┤
+│ CLS token        │   768 │ Global semantic identity of full page   │
+│ patch_mean       │   768 │ Average content across 196 patches      │
+│ patch_std        │   768 │ Visual variance / texture complexity     │
+│ patch_max        │   768 │ Most salient visual region (logo/form)  │
+├──────────────────┼───────┼─────────────────────────────────────────┤
+│ TOTAL            │  3072 │ Complete visual fingerprint             │
+└──────────────────┴───────┴─────────────────────────────────────────┘
+
+Feature matrix shape : 58,992 × 3072
+Phishing             : 29,496  (label = 1)
+Benign               : 29,496  (label = 0)
+
+
+======================================================================
+  SECTION 2 — BASELINE ACCURACY RESULTS  ← KEY OUTPUT
+======================================================================
+
+  Model                      H/O Acc   H/O F1      CV Accuracy            CV F1
+  ──────────────────────── ───────── ──────── ──────────────── ────────────────
+  Logistic Regression         0.9345   0.9354  0.9375±0.002   0.9384±0.001
+  Random Forest               0.9603   0.9589  0.9625±0.001   0.9612±0.001
+  Extra Trees                 0.9600   0.9585  0.9635±0.002   0.9622±0.002
+  XGBoost                     0.9714   0.9709  0.9734±0.001   0.9730±0.001  ◄ BEST
+
+  ── Logistic Regression ──
+
+    ┌──────────────────────────────────────────────────────┐
+    │  Hold-out test  (11799 samples, 20% split)       │
+    │  Accuracy   : 0.9345  (93.45%)                 │
+    │  Precision  : 0.9231                                │
+    │  Recall     : 0.9480                                │
+    │  F1 Score   : 0.9354                                │
+    ├──────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                          │
+    │  CV Accuracy: 0.9375 ± 0.0015                      │
+    │  CV F1      : 0.9384 ± 0.0014                      │
+    ├──────────────────────────────────────────────────────┤
+    │  Confusion Matrix                                 │
+    │    TP=5592  TN=5434  FP= 466  FN= 307          │
+    │    Phishing catch rate  : 94.8%                  │
+    │    False alarm rate     : 7.9%                  │
+    │    Train time           : 7.1s                    │
+    └──────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.95      0.92      0.93      5900
+          phishing       0.92      0.95      0.94      5899
+      
+          accuracy                           0.93     11799
+         macro avg       0.93      0.93      0.93     11799
+      weighted avg       0.93      0.93      0.93     11799
+      
+
+  ── Random Forest ──
+
+    ┌──────────────────────────────────────────────────────┐
+    │  Hold-out test  (11799 samples, 20% split)       │
+    │  Accuracy   : 0.9603  (96.03%)                 │
+    │  Precision  : 0.9951                                │
+    │  Recall     : 0.9252                                │
+    │  F1 Score   : 0.9589                                │
+    ├──────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                          │
+    │  CV Accuracy: 0.9625 ± 0.0012                      │
+    │  CV F1      : 0.9612 ± 0.0013                      │
+    ├──────────────────────────────────────────────────────┤
+    │  Confusion Matrix                                 │
+    │    TP=5458  TN=5873  FP=  27  FN= 441          │
+    │    Phishing catch rate  : 92.5%                  │
+    │    False alarm rate     : 0.5%                  │
+    │    Train time           : 75.4s                    │
+    └──────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.93      1.00      0.96      5900
+          phishing       1.00      0.93      0.96      5899
+      
+          accuracy                           0.96     11799
+         macro avg       0.96      0.96      0.96     11799
+      weighted avg       0.96      0.96      0.96     11799
+      
+
+  ── Extra Trees ──
+
+    ┌──────────────────────────────────────────────────────┐
+    │  Hold-out test  (11799 samples, 20% split)       │
+    │  Accuracy   : 0.9600  (96.00%)                 │
+    │  Precision  : 0.9967                                │
+    │  Recall     : 0.9230                                │
+    │  F1 Score   : 0.9585                                │
+    ├──────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                          │
+    │  CV Accuracy: 0.9635 ± 0.0017                      │
+    │  CV F1      : 0.9622 ± 0.0018                      │
+    ├──────────────────────────────────────────────────────┤
+    │  Confusion Matrix                                 │
+    │    TP=5445  TN=5882  FP=  18  FN= 454          │
+    │    Phishing catch rate  : 92.3%                  │
+    │    False alarm rate     : 0.3%                  │
+    │    Train time           : 18.9s                    │
+    └──────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.93      1.00      0.96      5900
+          phishing       1.00      0.92      0.96      5899
+      
+          accuracy                           0.96     11799
+         macro avg       0.96      0.96      0.96     11799
+      weighted avg       0.96      0.96      0.96     11799
+      
+
+  ── XGBoost  ← BEST ──
+
+    ┌──────────────────────────────────────────────────────┐
+    │  Hold-out test  (11799 samples, 20% split)       │
+    │  Accuracy   : 0.9714  (97.14%)                 │
+    │  Precision  : 0.9855                                │
+    │  Recall     : 0.9568                                │
+    │  F1 Score   : 0.9709                                │
+    ├──────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                          │
+    │  CV Accuracy: 0.9734 ± 0.0010                      │
+    │  CV F1      : 0.9730 ± 0.0011                      │
+    ├──────────────────────────────────────────────────────┤
+    │  Confusion Matrix                                 │
+    │    TP=5644  TN=5817  FP=  83  FN= 255          │
+    │    Phishing catch rate  : 95.7%                  │
+    │    False alarm rate     : 1.4%                  │
+    │    Train time           : 79.2s                    │
+    └──────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.96      0.99      0.97      5900
+          phishing       0.99      0.96      0.97      5899
+      
+          accuracy                           0.97     11799
+         macro avg       0.97      0.97      0.97     11799
+      weighted avg       0.97      0.97      0.97     11799
+      
+
+  ── Interpretation ──
+
+Best classifier : XGBoost
+CV Accuracy     : 97.34% ± 0.10%
+Hold-out F1     : 0.9709
+
+These are the BASELINE FLOOR numbers.
+Every future visual experiment must beat them.
+
+What the metrics mean:
+  Accuracy  — overall correct classifications
+  Recall    — phishing pages caught  (most important metric;
+              missing a phishing page is worse than a false alarm)
+  Precision — of pages called phishing, how many actually were
+  F1        — harmonic mean of precision and recall
+
+What comes next:
+  Visual Exp 1 : Use ALL 29,496 phishing + 30,649 benign  (N_PER_CLASS=0)
+  Visual Exp 2 : Fine-tune DINOv2 on Phishpedia screenshots
+  Visual Exp 3 : Case 1  — reference-based comparison with brand DB
+  Visual Exp 4 : Case 3  — brand attribution  (top-10 brands + unknown)
+  Visual Exp 5 : Combine DOM features + visual descriptor  →  fusion model
+
+
+======================================================================
+  SECTION 3 — THREE VISUAL DETECTION CASES
+======================================================================
+
+Case 1 — Reference-based comparison
+  Formula : Spair = 0.7 × Sregion + 0.3 × Spix
+  Needs   : Brand reference screenshot database
+  Output  : MATCHES_LEGITIMATE / POTENTIAL_PHISHING / LIKELY_SAFE
+  Status  : NOT this experiment  (needs reference DB — use targetlist dataset)
+
+Case 2 — Direct screenshot classification  [THIS EXPERIMENT]
+  Descriptor : 3072-d  (CLS + patch_mean + patch_std + patch_max)
+  Classifiers: LR, RF, ET, GB
+  Output     : phishing / benign  with probability
+  Status     : COMPLETE  —  results in Section 2 above
+
+Case 3 — Brand modelling
+  Maps screenshots to top-10 brands + unknown
+  Needs   : Brand-labelled data  (Phishpedia folder names = brand names)
+  Heads   : Classical (RF/LR) + neural (MLP, 1D-CNN)
+  Status  : NOT this experiment  (next experiment after Case 2 baseline)
+
+
+======================================================================
+  END OF VISUAL EXPERIMENT 0 BASELINE REPORT
+======================================================================

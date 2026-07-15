@@ -1,0 +1,213 @@
+======================================================================
+  VISUAL EXPERIMENT 1b — DINOv2 + Pixel Stats, UNBALANCED
+  Method   : 3072-d DINOv2 + 5 pixel stats = 3077-d, ALL 60,145 samples
+  XGBoost  : device='cpu', n_jobs=-1  (proven stable config)
+  Generated: 2026-06-30 22:26:33
+======================================================================
+
+PURPOSE
+-------
+Unbalanced counterpart to Experiment 1. Same 3077-d feature vector
+(3072-d DINOv2 + 5 pixel statistics) but trained on ALL 60,145
+available samples instead of the balanced 58,992 subset.
+
+Dataset: 29,496 phishing + 30,649 benign = 60,145 total
+Imbalance: 3.9% more benign than phishing
+
+PROGRESSION SUMMARY
+--------------------
+Exp 0   (3072-d, balanced)    : XGBoost CV 97.34%
+Exp 1   (3077-d, balanced)    : XGBoost CV 97.45%  (+0.11% vs Exp0)
+Exp 1b  (3077-d, UNBALANCED)  : XGBoost CV 97.53%
+
+
+======================================================================
+  SECTION 0 — DATASET
+======================================================================
+    Phishing                                     29,496
+    Benign                                       30,649
+    Total                                        60,145
+    Imbalance ratio                              1.0391
+    Feature vector                               3077-d  (3072 DINOv2 + 5 pixel stats)
+
+  ── Pixel feature statistics (mean, phishing vs benign) ──
+
+  Feature                 Phishing mean  Benign mean   Difference
+  ────────────────────── ────────────── ──────────── ────────────
+  mean_brightness                0.6992       0.7227      -0.0235  ↑ benign
+  colour_variance                0.2052       0.2463      -0.0411  ↑ benign
+  edge_density                   0.0717       0.0801      -0.0084  ↑ benign
+  whitespace_ratio               0.5247       0.5356      -0.0109  ↑ benign
+  contrast                       0.1903       0.2365      -0.0461  ↑ benign
+
+======================================================================
+  SECTION 1 — ACCURACY RESULTS  ← KEY OUTPUT
+======================================================================
+
+  Model                      Exp0     Exp1    Exp1b   Δ E1→E1b   H/O F1
+  ────────────────────── ──────── ──────── ──────── ────────── ────────
+  Logistic Regression      0.9375   0.9411   0.9409 ▼   0.019%   0.9401
+  Random Forest            0.9625   0.9633   0.9634 ▲   0.014%   0.9570
+  Extra Trees              0.9635   0.9642   0.9640 ▼   0.018%   0.9588
+  XGBoost                  0.9734   0.9745   0.9753 ▲   0.078%   0.9702  ◄ BEST
+
+  ── Logistic Regression ──
+
+    ┌────────────────────────────────────────────────────────┐
+    │  Hold-out test  (12,029 samples)                      │
+    │  Accuracy   : 0.9406  (94.06%)                   │
+    │  Precision  : 0.9294                                  │
+    │  Recall     : 0.9510                                  │
+    │  F1 Score   : 0.9401                                  │
+    ├────────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                             │
+    │  CV Accuracy : 0.9409 ± 0.0016                        │
+    │  CV F1       : 0.9406 ± 0.0016                        │
+    ├────────────────────────────────────────────────────────┤
+    │  vs Experiment 0 (3072-d balanced): ▲ +0.341%        │
+    │  vs Experiment 1 (3077-d balanced): ▼ +0.019%        │
+    ├────────────────────────────────────────────────────────┤
+    │  Confusion Matrix                                     │
+    │    TP= 5610  TN= 5704  FP=  426  FN=  289      │
+    │    Phishing catch rate : 95.1%                      │
+    │    False alarm rate    : 6.9%                       │
+    │    Train time         : 7.5s                        │
+    └────────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.95      0.93      0.94      6130
+          phishing       0.93      0.95      0.94      5899
+      
+          accuracy                           0.94     12029
+         macro avg       0.94      0.94      0.94     12029
+      weighted avg       0.94      0.94      0.94     12029
+      
+
+  ── Random Forest ──
+
+    ┌────────────────────────────────────────────────────────┐
+    │  Hold-out test  (12,029 samples)                      │
+    │  Accuracy   : 0.9593  (95.93%)                   │
+    │  Precision  : 0.9943                                  │
+    │  Recall     : 0.9224                                  │
+    │  F1 Score   : 0.9570                                  │
+    ├────────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                             │
+    │  CV Accuracy : 0.9634 ± 0.0009                        │
+    │  CV F1       : 0.9615 ± 0.0009                        │
+    ├────────────────────────────────────────────────────────┤
+    │  vs Experiment 0 (3072-d balanced): ▲ +0.094%        │
+    │  vs Experiment 1 (3077-d balanced): ▲ +0.014%        │
+    ├────────────────────────────────────────────────────────┤
+    │  Confusion Matrix                                     │
+    │    TP= 5441  TN= 6099  FP=   31  FN=  458      │
+    │    Phishing catch rate : 92.2%                      │
+    │    False alarm rate    : 0.5%                       │
+    │    Train time         : 57.4s                        │
+    └────────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.93      0.99      0.96      6130
+          phishing       0.99      0.92      0.96      5899
+      
+          accuracy                           0.96     12029
+         macro avg       0.96      0.96      0.96     12029
+      weighted avg       0.96      0.96      0.96     12029
+      
+
+  ── Extra Trees ──
+
+    ┌────────────────────────────────────────────────────────┐
+    │  Hold-out test  (12,029 samples)                      │
+    │  Accuracy   : 0.9611  (96.11%)                   │
+    │  Precision  : 0.9974                                  │
+    │  Recall     : 0.9230                                  │
+    │  F1 Score   : 0.9588                                  │
+    ├────────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                             │
+    │  CV Accuracy : 0.9640 ± 0.0015                        │
+    │  CV F1       : 0.9620 ± 0.0017                        │
+    ├────────────────────────────────────────────────────────┤
+    │  vs Experiment 0 (3072-d balanced): ▲ +0.052%        │
+    │  vs Experiment 1 (3077-d balanced): ▼ +0.018%        │
+    ├────────────────────────────────────────────────────────┤
+    │  Confusion Matrix                                     │
+    │    TP= 5445  TN= 6116  FP=   14  FN=  454      │
+    │    Phishing catch rate : 92.3%                      │
+    │    False alarm rate    : 0.2%                       │
+    │    Train time         : 25.1s                        │
+    └────────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.93      1.00      0.96      6130
+          phishing       1.00      0.92      0.96      5899
+      
+          accuracy                           0.96     12029
+         macro avg       0.96      0.96      0.96     12029
+      weighted avg       0.96      0.96      0.96     12029
+      
+
+  ── XGBoost  ← BEST ──
+
+    ┌────────────────────────────────────────────────────────┐
+    │  Hold-out test  (12,029 samples)                      │
+    │  Accuracy   : 0.9712  (97.12%)                   │
+    │  Precision  : 0.9836                                  │
+    │  Recall     : 0.9571                                  │
+    │  F1 Score   : 0.9702                                  │
+    ├────────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                             │
+    │  CV Accuracy : 0.9753 ± 0.0010                        │
+    │  CV F1       : 0.9745 ± 0.0011                        │
+    ├────────────────────────────────────────────────────────┤
+    │  vs Experiment 0 (3072-d balanced): ▲ +0.188%        │
+    │  vs Experiment 1 (3077-d balanced): ▲ +0.078%        │
+    ├────────────────────────────────────────────────────────┤
+    │  Confusion Matrix                                     │
+    │    TP= 5646  TN= 6036  FP=   94  FN=  253      │
+    │    Phishing catch rate : 95.7%                      │
+    │    False alarm rate    : 1.5%                       │
+    │    Train time         : 92.3s                        │
+    └────────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.96      0.98      0.97      6130
+          phishing       0.98      0.96      0.97      5899
+      
+          accuracy                           0.97     12029
+         macro avg       0.97      0.97      0.97     12029
+      weighted avg       0.97      0.97      0.97     12029
+      
+
+======================================================================
+  SECTION 2 — INTERPRETATION
+======================================================================
+
+OVERALL RESULT
+──────────────
+Best classifier      : XGBoost
+Exp 1b CV Accuracy    : 97.53% ± 0.10%
+vs Exp 0 (3072-d bal) : ▲ +0.188%
+vs Exp 1 (3077-d bal) : ▲ +0.078%
+
+This experiment combines both research questions from Exp 0b and
+Exp 1: does the extra pixel-stat signal still hold when training
+on the full unbalanced dataset, and does balancing still not matter
+once you add more features?
+
+If the deltas vs Exp 1 are within ±0.3-0.5% (typical CV noise band),
+it confirms class_weight="balanced"/scale_pos_weight continue to
+compensate for the 3.9% imbalance regardless of feature set size.
+
+
+======================================================================
+  END OF VISUAL EXPERIMENT 1b REPORT
+======================================================================

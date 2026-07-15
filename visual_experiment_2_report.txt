@@ -1,0 +1,189 @@
+======================================================================
+  VISUAL EXPERIMENT 2 — ACCURACY REPORT
+  Method  : DINOv2 3072 + Pixel Stats 5 + Ref Scores 4 = 3081-d
+  Case 1  : Spair = 0.7×Sregion + 0.3×Spix vs 181 brand refs
+  Models  : LR · RF · ET · XGBoost (device=cpu, n_jobs=-1)
+  Generated: 2026-07-02 16:25:13
+======================================================================
+
+PROGRESSION
+-----------
+Exp 0  (3072-d DINOv2 only)       : XGBoost CV 97.34%
+Exp 1  (3077-d + pixel stats)     : XGBoost CV 97.45%  (+0.11%)
+Exp 2  (3081-d + ref scores)      : XGBoost CV 97.43%
+
+
+======================================================================
+  SECTION 0 — FEATURE VECTOR  (3081 dimensions)
+======================================================================
+
+┌──────────────────────┬──────┬─────────────────────────────────────────┐
+│ DINOv2 descriptor    │ 3072 │ Exp 0 cache (CLS+mean+std+max)          │
+│ Pixel statistics     │    5 │ Exp 1 (brightness/variance/edge/ws/cont)│
+│ Reference scores(NEW)│    4 │ Targetlist 181 brands                   │
+│   best_region_sim    │    1 │ DINOv2 patch cosine vs best brand       │
+│   best_pixel_sim     │    1 │ (MSE+SSIM+hist)/3 vs best brand         │
+│   best_combined      │    1 │ Spair = 0.7×region + 0.3×pixel         │
+│   best_brand_idx     │    1 │ Which brand matched (0-1 normalised)    │
+│ TOTAL                │ 3081 │                                         │
+└──────────────────────┴──────┴─────────────────────────────────────────┘
+
+Feature matrix: 58,992 × 3081
+Phishing: 29,496  |  Benign: 29,496
+
+
+======================================================================
+  SECTION 1 — ACCURACY RESULTS  ← KEY OUTPUT
+======================================================================
+
+  Model                    Exp0 CV   Exp1 CV   Exp2 CV    Δ E0→E2   H/O F1
+  ────────────────────── ───────── ───────── ───────── ────────── ────────
+  Logistic Regression       0.9375    0.9411    0.9413 ▲   0.378%   0.9405
+  Random Forest             0.9625    0.9633    0.9639 ▲   0.136%   0.9594
+  Extra Trees               0.9635    0.9642    0.9637 ▲   0.024%   0.9599
+  XGBoost                   0.9734    0.9745    0.9743 ▲   0.090%   0.9730  ◄ BEST
+
+  ── Logistic Regression ──
+
+    ┌──────────────────────────────────────────────────────┐
+    │  Hold-out test  (11,799 samples)                   │
+    │  Accuracy  : 0.9397  (93.97%)                  │
+    │  Precision : 0.9293                                 │
+    │  Recall    : 0.9519                                 │
+    │  F1 Score  : 0.9405                                 │
+    ├──────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                              │
+    │  CV Accuracy: 0.9413 ± 0.0014                     │
+    │  CV F1     : 0.9420 ± 0.0013                     │
+    ├──────────────────────────────────────────────────────┤
+    │  vs Exp 0: ▲ +0.378%   vs Exp 1: ▲ +0.018%              │
+    ├──────────────────────────────────────────────────────┤
+    │  TP= 5615  TN= 5473  FP=  427  FN=  284   │
+    │  Phishing catch rate: 95.2%  False alarm: 7.2%  │
+    │  Train time: 7.5s                                  │
+    └──────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.95      0.93      0.94      5900
+          phishing       0.93      0.95      0.94      5899
+      
+          accuracy                           0.94     11799
+         macro avg       0.94      0.94      0.94     11799
+      weighted avg       0.94      0.94      0.94     11799
+      
+
+  ── Random Forest ──
+
+    ┌──────────────────────────────────────────────────────┐
+    │  Hold-out test  (11,799 samples)                   │
+    │  Accuracy  : 0.9608  (96.08%)                  │
+    │  Precision : 0.9933                                 │
+    │  Recall    : 0.9278                                 │
+    │  F1 Score  : 0.9594                                 │
+    ├──────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                              │
+    │  CV Accuracy: 0.9639 ± 0.0017                     │
+    │  CV F1     : 0.9627 ± 0.0018                     │
+    ├──────────────────────────────────────────────────────┤
+    │  vs Exp 0: ▲ +0.136%   vs Exp 1: ▲ +0.056%              │
+    ├──────────────────────────────────────────────────────┤
+    │  TP= 5473  TN= 5863  FP=   37  FN=  426   │
+    │  Phishing catch rate: 92.8%  False alarm: 0.6%  │
+    │  Train time: 48.2s                                  │
+    └──────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.93      0.99      0.96      5900
+          phishing       0.99      0.93      0.96      5899
+      
+          accuracy                           0.96     11799
+         macro avg       0.96      0.96      0.96     11799
+      weighted avg       0.96      0.96      0.96     11799
+      
+
+  ── Extra Trees ──
+
+    ┌──────────────────────────────────────────────────────┐
+    │  Hold-out test  (11,799 samples)                   │
+    │  Accuracy  : 0.9613  (96.13%)                  │
+    │  Precision : 0.9962                                 │
+    │  Recall    : 0.9261                                 │
+    │  F1 Score  : 0.9599                                 │
+    ├──────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                              │
+    │  CV Accuracy: 0.9637 ± 0.0017                     │
+    │  CV F1     : 0.9625 ± 0.0018                     │
+    ├──────────────────────────────────────────────────────┤
+    │  vs Exp 0: ▲ +0.024%   vs Exp 1: ▼ +0.046%              │
+    ├──────────────────────────────────────────────────────┤
+    │  TP= 5463  TN= 5879  FP=   21  FN=  436   │
+    │  Phishing catch rate: 92.6%  False alarm: 0.4%  │
+    │  Train time: 19.3s                                  │
+    └──────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.93      1.00      0.96      5900
+          phishing       1.00      0.93      0.96      5899
+      
+          accuracy                           0.96     11799
+         macro avg       0.96      0.96      0.96     11799
+      weighted avg       0.96      0.96      0.96     11799
+      
+
+  ── XGBoost  ← BEST ──
+
+    ┌──────────────────────────────────────────────────────┐
+    │  Hold-out test  (11,799 samples)                   │
+    │  Accuracy  : 0.9734  (97.34%)                  │
+    │  Precision : 0.9857                                 │
+    │  Recall    : 0.9607                                 │
+    │  F1 Score  : 0.9730                                 │
+    ├──────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                              │
+    │  CV Accuracy: 0.9743 ± 0.0009                     │
+    │  CV F1     : 0.9740 ± 0.0009                     │
+    ├──────────────────────────────────────────────────────┤
+    │  vs Exp 0: ▲ +0.090%   vs Exp 1: ▼ +0.020%              │
+    ├──────────────────────────────────────────────────────┤
+    │  TP= 5667  TN= 5818  FP=   82  FN=  232   │
+    │  Phishing catch rate: 96.1%  False alarm: 1.4%  │
+    │  Train time: 76.8s                                  │
+    └──────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.96      0.99      0.97      5900
+          phishing       0.99      0.96      0.97      5899
+      
+          accuracy                           0.97     11799
+         macro avg       0.97      0.97      0.97     11799
+      weighted avg       0.97      0.97      0.97     11799
+      
+
+======================================================================
+  SECTION 2 — INTERPRETATION
+======================================================================
+
+Best classifier  : XGBoost
+Exp 2 CV Accuracy: 97.43% ± 0.09%
+vs Exp 0 (3072-d): ▲ +0.090%
+vs Exp 1 (3077-d): ▼ +0.020%
+
+The reference scores add brand-awareness: each screenshot is compared
+against 181 known brand references using Spair = 0.7×Sregion + 0.3×Spix.
+If phishing pages score higher on best_combined, it confirms they
+visually impersonate known brands — the core Case 1 signal.
+
+Next: Visual Exp 3 — fine-tune DINOv2 on Phishpedia (overnight run).
+
+
+======================================================================
+  END OF VISUAL EXPERIMENT 2 REPORT
+======================================================================

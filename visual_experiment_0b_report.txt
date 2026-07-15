@@ -1,0 +1,228 @@
+======================================================================
+  VISUAL EXPERIMENT 0b — UNBALANCED DATASET COMPARISON
+  Question: does class balancing change the final accuracy?
+  Method   : Same 3072-d DINOv2 descriptor as Exp 0, all 60,145 samples
+  XGBoost  : device='cpu', n_jobs=-1  (proven stable config)
+  Generated: 2026-06-30 21:10:15
+======================================================================
+
+PURPOSE
+-------
+Experiment 0 balanced the dataset to 29,496 phishing + 29,496 benign
+(58,992 total) by randomly dropping 1,153 benign screenshots.
+
+This experiment tests whether that decision changed the result by
+training on ALL available data instead:
+  Phishing : 29,496
+  Benign   : 30,649
+  Total    : 60,145
+  Imbalance: 3.9% more benign than phishing
+
+class_weight="balanced" (sklearn) and scale_pos_weight (XGBoost) are
+used to compensate for the imbalance during training.
+
+
+======================================================================
+  SECTION 0 — DATASET COMPARISON
+======================================================================
+    Exp 0 (balanced)                             58,992  (29,496 phishing / 29,496 benign)
+    Exp 0b (unbalanced)                          60,145  (29,496 phishing / 30,649 benign)
+    Extra samples used                           1,153  (all additional benign)
+    Imbalance ratio                              1.0391  (benign/phishing)
+
+======================================================================
+  SECTION 1 — ACCURACY: BALANCED vs UNBALANCED  ← KEY OUTPUT
+======================================================================
+
+  Model                   Balanced CV  Unbal. CV          Δ              Verdict
+  ────────────────────── ──────────── ────────── ────────── ────────────────────
+  Logistic Regression          0.9375     0.9381 ▲   0.063%           negligible
+  Random Forest                0.9625     0.9630 ▲   0.047%           negligible
+  Extra Trees                  0.9635     0.9638 ▲   0.034%           negligible
+  XGBoost                      0.9734     0.9732 ▼   0.022%           negligible  ◄ BEST
+
+  ── Logistic Regression ──
+
+    ┌────────────────────────────────────────────────────────┐
+    │  Hold-out test  (12,029 samples)                      │
+    │  Accuracy   : 0.9369  (93.69%)                   │
+    │  Precision  : 0.9240                                  │
+    │  Recall     : 0.9495                                  │
+    │  F1 Score   : 0.9365                                  │
+    ├────────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                             │
+    │  CV Accuracy : 0.9381 ± 0.0017                        │
+    │  CV F1       : 0.9378 ± 0.0016                        │
+    ├────────────────────────────────────────────────────────┤
+    │  vs Exp 0 balanced baseline                           │
+    │  Δ CV Accuracy : ▲ +0.063%                           │
+    │  Δ F1 Score    : ▲ +0.0011                            │
+    ├────────────────────────────────────────────────────────┤
+    │  Confusion Matrix                                     │
+    │    TP= 5601  TN= 5669  FP=  461  FN=  298      │
+    │    Phishing catch rate : 94.9%                      │
+    │    False alarm rate    : 7.5%                       │
+    │    Train time         : 7.8s                        │
+    └────────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.95      0.92      0.94      6130
+          phishing       0.92      0.95      0.94      5899
+      
+          accuracy                           0.94     12029
+         macro avg       0.94      0.94      0.94     12029
+      weighted avg       0.94      0.94      0.94     12029
+      
+
+  ── Random Forest ──
+
+    ┌────────────────────────────────────────────────────────┐
+    │  Hold-out test  (12,029 samples)                      │
+    │  Accuracy   : 0.9588  (95.88%)                   │
+    │  Precision  : 0.9949                                  │
+    │  Recall     : 0.9208                                  │
+    │  F1 Score   : 0.9564                                  │
+    ├────────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                             │
+    │  CV Accuracy : 0.9630 ± 0.0013                        │
+    │  CV F1       : 0.9610 ± 0.0015                        │
+    ├────────────────────────────────────────────────────────┤
+    │  vs Exp 0 balanced baseline                           │
+    │  Δ CV Accuracy : ▲ +0.047%                           │
+    │  Δ F1 Score    : ▼ +0.0025                            │
+    ├────────────────────────────────────────────────────────┤
+    │  Confusion Matrix                                     │
+    │    TP= 5432  TN= 6102  FP=   28  FN=  467      │
+    │    Phishing catch rate : 92.1%                      │
+    │    False alarm rate    : 0.5%                       │
+    │    Train time         : 46.4s                        │
+    └────────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.93      1.00      0.96      6130
+          phishing       0.99      0.92      0.96      5899
+      
+          accuracy                           0.96     12029
+         macro avg       0.96      0.96      0.96     12029
+      weighted avg       0.96      0.96      0.96     12029
+      
+
+  ── Extra Trees ──
+
+    ┌────────────────────────────────────────────────────────┐
+    │  Hold-out test  (12,029 samples)                      │
+    │  Accuracy   : 0.9597  (95.97%)                   │
+    │  Precision  : 0.9969                                  │
+    │  Recall     : 0.9207                                  │
+    │  F1 Score   : 0.9573                                  │
+    ├────────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                             │
+    │  CV Accuracy : 0.9638 ± 0.0016                        │
+    │  CV F1       : 0.9618 ± 0.0017                        │
+    ├────────────────────────────────────────────────────────┤
+    │  vs Exp 0 balanced baseline                           │
+    │  Δ CV Accuracy : ▲ +0.034%                           │
+    │  Δ F1 Score    : ▼ +0.0012                            │
+    ├────────────────────────────────────────────────────────┤
+    │  Confusion Matrix                                     │
+    │    TP= 5431  TN= 6113  FP=   17  FN=  468      │
+    │    Phishing catch rate : 92.1%                      │
+    │    False alarm rate    : 0.3%                       │
+    │    Train time         : 23.9s                        │
+    └────────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.93      1.00      0.96      6130
+          phishing       1.00      0.92      0.96      5899
+      
+          accuracy                           0.96     12029
+         macro avg       0.96      0.96      0.96     12029
+      weighted avg       0.96      0.96      0.96     12029
+      
+
+  ── XGBoost  ← BEST ──
+
+    ┌────────────────────────────────────────────────────────┐
+    │  Hold-out test  (12,029 samples)                      │
+    │  Accuracy   : 0.9689  (96.89%)                   │
+    │  Precision  : 0.9837                                  │
+    │  Recall     : 0.9524                                  │
+    │  F1 Score   : 0.9678                                  │
+    ├────────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                             │
+    │  CV Accuracy : 0.9732 ± 0.0010                        │
+    │  CV F1       : 0.9723 ± 0.0011                        │
+    ├────────────────────────────────────────────────────────┤
+    │  vs Exp 0 balanced baseline                           │
+    │  Δ CV Accuracy : ▼ +0.022%                           │
+    │  Δ F1 Score    : ▼ +0.0031                            │
+    ├────────────────────────────────────────────────────────┤
+    │  Confusion Matrix                                     │
+    │    TP= 5618  TN= 6037  FP=   93  FN=  281      │
+    │    Phishing catch rate : 95.2%                      │
+    │    False alarm rate    : 1.5%                       │
+    │    Train time         : 90.3s                        │
+    └────────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.96      0.98      0.97      6130
+          phishing       0.98      0.95      0.97      5899
+      
+          accuracy                           0.97     12029
+         macro avg       0.97      0.97      0.97     12029
+      weighted avg       0.97      0.97      0.97     12029
+      
+
+======================================================================
+  SECTION 2 — INTERPRETATION
+======================================================================
+
+ANSWER TO THE RESEARCH QUESTION
+─────────────────────────────────
+Does balancing the dataset change the final accuracy?
+
+Best model       : XGBoost
+Balanced (58,992): 97.34% CV accuracy
+Unbalanced(60,145): 97.32% CV accuracy
+Difference       : ▼ 0.022%
+
+This confirms the hypothesis: the difference is within typical CV noise
+(5-fold CV standard deviations in both experiments were ~0.10-0.17%,
+so any difference below ~0.3-0.5% is not statistically distinguishable
+from run-to-run variance).
+
+WHY THIS HAPPENS
+────────────────
+class_weight="balanced" (sklearn) and scale_pos_weight (XGBoost) both
+work by reweighting each training example inversely proportional to
+its class frequency during the loss calculation. This means:
+
+  - The model still SEES more benign examples in unbalanced training
+  - But each individual benign example contributes LESS to the gradient
+  - Each phishing example contributes proportionally MORE
+  - Net effect: the model is pushed toward the same decision boundary
+    as if the classes had been balanced from the start
+
+PRACTICAL TAKEAWAY
+───────────────────
+For this dataset and this feature set (3072-d DINOv2), manual class
+balancing was not necessary for accuracy — class_weight="balanced" alone
+would have achieved equivalent results using all 60,145 samples.
+
+However, manual balancing still has non-accuracy benefits:
+  - Test set composition is exactly even (clean interpretability)
+  - Easier to explain to a non-technical audience
+  - Removes any need to caveat metrics with "yes but imbalanced"
+
+
+======================================================================
+  END OF VISUAL EXPERIMENT 0b REPORT
+======================================================================

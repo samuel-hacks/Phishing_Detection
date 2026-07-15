@@ -1,0 +1,252 @@
+======================================================================
+  VISUAL EXPERIMENT 1 — ACCURACY REPORT
+  Method   : DINOv2 3072-d  +  5 Pixel Statistics  =  3077-d
+  Models   : Logistic Regression · Random Forest · Extra Trees · XGBoost
+  Dataset  : Phishpedia  (58,992 screenshots, balanced)
+  Generated: 2026-06-25 11:08:56
+======================================================================
+
+PURPOSE
+-------
+Extends Experiment 0 by appending 5 pixel statistics to the DINOv2
+3072-d descriptor, creating a 3077-d combined feature vector.
+
+Hypothesis: phishing pages are visually simpler than legitimate pages —
+higher whitespace, fewer edges, lower colour variance.  These patterns
+are not fully captured by DINOv2 alone.  Pixel statistics make them
+explicit and measurable.
+
+Experiment 0 best (XGBoost): CV Accuracy 97.34% ± 0.10%
+Experiment 1 best (XGBoost): CV Accuracy 97.45% ± 0.17%
+Delta: ▲ +0.11%
+
+
+======================================================================
+  SECTION 0 — FEATURE VECTOR  (3077 dimensions)
+======================================================================
+
+┌──────────────────────┬────────┬──────────────────────────────────────┐
+│ Component            │  Dims  │ Source                               │
+├──────────────────────┼────────┼──────────────────────────────────────┤
+│ DINOv2 descriptor    │  3072  │ Experiment 0 cache  (unchanged)      │
+│   CLS token          │   768  │ Global page identity                 │
+│   patch_mean         │   768  │ Average visual content               │
+│   patch_std          │   768  │ Visual variance                      │
+│   patch_max          │   768  │ Most salient region                  │
+├──────────────────────┼────────┼──────────────────────────────────────┤
+│ Pixel statistics     │     5  │ Extracted fresh  (self-contained)    │
+│   mean_brightness    │     1  │ Avg pixel intensity / 255            │
+│   colour_variance    │     1  │ Std dev all pixels / 255             │
+│   edge_density       │     1  │ Canny edges / total pixels           │
+│   whitespace_ratio   │     1  │ Pixels > 240 brightness / total      │
+│   contrast           │     1  │ Grayscale std dev / 255              │
+├──────────────────────┼────────┼──────────────────────────────────────┤
+│ TOTAL                │  3077  │                                      │
+└──────────────────────┴────────┴──────────────────────────────────────┘
+
+Pixel feature statistics (mean across all images):
+Feature                 Phishing mean  Benign mean   Difference
+────────────────────── ────────────── ──────────── ────────────
+  mean_brightness                0.6992       0.7225      -0.0233  ↑ benign
+  colour_variance                0.2052       0.2463      -0.0411  ↑ benign
+  edge_density                   0.0717       0.0800      -0.0083  ↑ benign
+  whitespace_ratio               0.5247       0.5356      -0.0109  ↑ benign
+  contrast                       0.1903       0.2365      -0.0462  ↑ benign
+
+======================================================================
+  SECTION 1 — ACCURACY RESULTS  ← KEY OUTPUT
+======================================================================
+
+  Model                    Exp0 CV   Exp1 CV     Δ Acc    H/O F1
+  ────────────────────── ───────── ───────── ───────── ─────────
+  Logistic Regression       0.9375    0.9411 ▲   0.36%    0.9401
+  Random Forest             0.9625    0.9633 ▲   0.08%    0.9585
+  Extra Trees               0.9635    0.9642 ▲   0.07%    0.9603
+  XGBoost                   0.9734    0.9745 ▲   0.11%    0.9726  ◄ BEST
+
+  ── Logistic Regression ──
+
+    ┌────────────────────────────────────────────────────────┐
+    │  Hold-out test  (11,799 samples)                      │
+    │  Accuracy   : 0.9394  (93.94%)                   │
+    │  Precision  : 0.9289                                  │
+    │  Recall     : 0.9517                                  │
+    │  F1 Score   : 0.9401                                  │
+    ├────────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                             │
+    │  CV Accuracy : 0.9411 ± 0.0016                        │
+    │  CV F1       : 0.9418 ± 0.0015                        │
+    ├────────────────────────────────────────────────────────┤
+    │  vs Experiment 0 baseline                            │
+    │  Δ CV Accuracy : ▲ +0.358%                           │
+    │  Δ F1 Score    : ▲ +0.0047                            │
+    ├────────────────────────────────────────────────────────┤
+    │  Confusion Matrix                                     │
+    │    TP= 5614  TN= 5470  FP=  430  FN=  285      │
+    │    Phishing catch rate : 95.2%                      │
+    │    False alarm rate    : 7.3%                       │
+    │    Train time         : 7.6s                        │
+    └────────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.95      0.93      0.94      5900
+          phishing       0.93      0.95      0.94      5899
+      
+          accuracy                           0.94     11799
+         macro avg       0.94      0.94      0.94     11799
+      weighted avg       0.94      0.94      0.94     11799
+      
+
+  ── Random Forest ──
+
+    ┌────────────────────────────────────────────────────────┐
+    │  Hold-out test  (11,799 samples)                      │
+    │  Accuracy   : 0.9600  (96.00%)                   │
+    │  Precision  : 0.9947                                  │
+    │  Recall     : 0.9249                                  │
+    │  F1 Score   : 0.9585                                  │
+    ├────────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                             │
+    │  CV Accuracy : 0.9633 ± 0.0013                        │
+    │  CV F1       : 0.9621 ± 0.0014                        │
+    ├────────────────────────────────────────────────────────┤
+    │  vs Experiment 0 baseline                            │
+    │  Δ CV Accuracy : ▲ +0.077%                           │
+    │  Δ F1 Score    : ▼ +0.0004                            │
+    ├────────────────────────────────────────────────────────┤
+    │  Confusion Matrix                                     │
+    │    TP= 5456  TN= 5871  FP=   29  FN=  443      │
+    │    Phishing catch rate : 92.5%                      │
+    │    False alarm rate    : 0.5%                       │
+    │    Train time         : 55.5s                        │
+    └────────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.93      1.00      0.96      5900
+          phishing       0.99      0.92      0.96      5899
+      
+          accuracy                           0.96     11799
+         macro avg       0.96      0.96      0.96     11799
+      weighted avg       0.96      0.96      0.96     11799
+      
+
+  ── Extra Trees ──
+
+    ┌────────────────────────────────────────────────────────┐
+    │  Hold-out test  (11,799 samples)                      │
+    │  Accuracy   : 0.9617  (96.17%)                   │
+    │  Precision  : 0.9971                                  │
+    │  Recall     : 0.9261                                  │
+    │  F1 Score   : 0.9603                                  │
+    ├────────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                             │
+    │  CV Accuracy : 0.9642 ± 0.0013                        │
+    │  CV F1       : 0.9630 ± 0.0014                        │
+    ├────────────────────────────────────────────────────────┤
+    │  vs Experiment 0 baseline                            │
+    │  Δ CV Accuracy : ▲ +0.068%                           │
+    │  Δ F1 Score    : ▲ +0.0018                            │
+    ├────────────────────────────────────────────────────────┤
+    │  Confusion Matrix                                     │
+    │    TP= 5463  TN= 5884  FP=   16  FN=  436      │
+    │    Phishing catch rate : 92.6%                      │
+    │    False alarm rate    : 0.3%                       │
+    │    Train time         : 18.1s                        │
+    └────────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.93      1.00      0.96      5900
+          phishing       1.00      0.93      0.96      5899
+      
+          accuracy                           0.96     11799
+         macro avg       0.96      0.96      0.96     11799
+      weighted avg       0.96      0.96      0.96     11799
+      
+
+  ── XGBoost  ← BEST ──
+
+    ┌────────────────────────────────────────────────────────┐
+    │  Hold-out test  (11,799 samples)                      │
+    │  Accuracy   : 0.9730  (97.30%)                   │
+    │  Precision  : 0.9849                                  │
+    │  Recall     : 0.9607                                  │
+    │  F1 Score   : 0.9726                                  │
+    ├────────────────────────────────────────────────────────┤
+    │  5-Fold Cross Validation                             │
+    │  CV Accuracy : 0.9745 ± 0.0017                        │
+    │  CV F1       : 0.9742 ± 0.0017                        │
+    ├────────────────────────────────────────────────────────┤
+    │  vs Experiment 0 baseline                            │
+    │  Δ CV Accuracy : ▲ +0.109%                           │
+    │  Δ F1 Score    : ▲ +0.0017                            │
+    ├────────────────────────────────────────────────────────┤
+    │  Confusion Matrix                                     │
+    │    TP= 5667  TN= 5813  FP=   87  FN=  232      │
+    │    Phishing catch rate : 96.1%                      │
+    │    False alarm rate    : 1.5%                       │
+    │    Train time         : 72.9s                        │
+    └────────────────────────────────────────────────────────┘
+
+    Full classification report:
+                    precision    recall  f1-score   support
+      
+            benign       0.96      0.99      0.97      5900
+          phishing       0.98      0.96      0.97      5899
+      
+          accuracy                           0.97     11799
+         macro avg       0.97      0.97      0.97     11799
+      weighted avg       0.97      0.97      0.97     11799
+      
+
+======================================================================
+  SECTION 2 — INTERPRETATION
+======================================================================
+
+OVERALL RESULT
+──────────────
+Best classifier  : XGBoost
+Exp 1 CV Accuracy: 97.45% ± 0.17%
+Exp 0 CV Accuracy: 97.34% ± 0.10%  (XGBoost baseline)
+Delta            : ▲ +0.109%
+
+WHAT THE PIXEL FEATURES CONTRIBUTED
+─────────────────────────────────────
+The 5 pixel statistics add explicit measurements of visual simplicity:
+
+mean_brightness  — phishing pages tend to use white/light backgrounds.
+                   A bright page with no logo and a centred login form
+                   is a classic phishing template.
+
+colour_variance  — legitimate pages have rich colour palettes (banners,
+                   images, coloured buttons).  Phishing kits are often
+                   monochromatic copies.
+
+edge_density     — legitimate pages have many UI elements, text blocks,
+                   and images — all producing edges.  Phishing pages
+                   are sparse.
+
+whitespace_ratio — directly measures how empty the page is.  High
+                   whitespace = minimal content = phishing template signal.
+
+contrast         — similar to colour_variance but on the grayscale channel.
+                   Low contrast = flat, uniform appearance.
+
+WHAT COMES NEXT
+───────────────
+Visual Exp 2: DINOv2 + pixel stats + pixel comparison vs brand reference
+              (needs targetlist.zip — 181 brand reference screenshots)
+              Feature vector: 3077 + 4 comparison scores = 3081-d
+
+Visual Exp 3: Fine-tune DINOv2 on Phishpedia
+              (overnight run — trains the backbone itself)
+
+
+======================================================================
+  END OF VISUAL EXPERIMENT 1 REPORT
+======================================================================
