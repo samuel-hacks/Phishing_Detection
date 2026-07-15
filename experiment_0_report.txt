@@ -1,0 +1,161 @@
+======================================================================
+  EXPERIMENT 0 — BASELINE ACCURACY REPORT
+  Model: Logistic Regression on 22 DOM Features
+  Dataset: phreshphish combined_dataset.csv
+  Generated: 2026-06-22 11:20:47
+======================================================================
+
+======================================================================
+  SECTION 1 — BASELINE ACCURACY RESULTS  ← KEY OUTPUT
+======================================================================
+
+  ┌──────────────────────────────────────────────────┐
+  │  MODEL SUMMARY                                   │
+  │  Logistic Regression | 22 DOM Features           │
+  │  143 samples | 53 phishing / 90 suspected               │
+  ├──────────────────────────────────────────────────┤
+  │  Hold-out Test Accuracy  : 0.8621  (86.21%)         │
+  │  Hold-out Test Precision : 0.7692                        │
+  │  Hold-out Test Recall    : 0.9091                        │
+  │  Hold-out Test F1 Score  : 0.8333                        │
+  ├──────────────────────────────────────────────────┤
+  │  5-Fold CV Accuracy : 0.7559 ± 0.0595                   │
+  │  5-Fold CV F1       : 0.7311 ± 0.0487                   │
+  ├──────────────────────────────────────────────────┤
+  │  Confusion Matrix (test set):                    │
+  │    TN= 15  FP=  3  FN=  1  TP= 10                    │
+  │    Phishing caught : 10/11  (90.9% catch rate)        │
+  │    False alarms    : 3/18  (16.7% false alarm rate)      │
+  └──────────────────────────────────────────────────┘
+
+  Full Classification Report:
+                  precision    recall  f1-score   support
+    
+       suspected       0.94      0.83      0.88        18
+        phishing       0.77      0.91      0.83        11
+    
+        accuracy                           0.86        29
+       macro avg       0.85      0.87      0.86        29
+    weighted avg       0.87      0.86      0.86        29
+    
+
+  ── Top 10 Most Important Features ──
+
+  Rank  Feature                       Coefficient  Direction
+  ───── ──────────────────────────── ────────────  ────────────────────
+  1     max_dom_depth                     -1.2293  → LEGITIMATE signal
+  2     num_inputs                        -1.1148  → LEGITIMATE signal
+  3     num_iframes                       -1.0599  → LEGITIMATE signal
+  4     num_divs                          -1.0106  → LEGITIMATE signal
+  5     num_hidden_elements                0.9377  → PHISHING signal
+  6     num_scripts                       -0.8977  → LEGITIMATE signal
+  7     num_tags                          -0.8804  → LEGITIMATE signal
+  8     avg_dom_depth                     -0.7395  → LEGITIMATE signal
+  9     dom_complexity                    -0.6619  → LEGITIMATE signal
+  10    num_forms                          0.6576  → PHISHING signal
+
+  ── Interpretation ──
+
+This is the BASELINE FLOOR. Every future experiment must beat it.
+
+What the numbers mean:
+  Accuracy 86.2%  — out of every 100 pages, the model correctly
+                 classifies 86 of them.
+
+  Recall 90.9%     — of actual phishing pages in the test set,
+                 the model caught 91% of them.
+                 Recall is the most important metric for phishing
+                 detection — missing phishing is worse than false alarms.
+
+  Precision 76.9% — of pages the model called phishing,
+                 77% were actually phishing.
+
+  CV Accuracy 75.6% ± 6.0% — cross-validated across 5 folds,
+                 so this number is reliable, not a lucky split.
+
+Why the features point this way:
+  NEGATIVE coefficients (→ legitimate signal):
+    max_dom_depth, num_scripts, num_tags, num_links, dom_complexity
+    → Real websites are large and complex. Phishing pages are minimal.
+
+  POSITIVE coefficients (→ phishing signal):
+    num_hidden_elements
+    → Phishing kits hide redirect machinery in CSS-hidden elements.
+
+What comes next:
+  Experiment 1: Add 8 new features (form action mismatch, favicon
+                domain, SSL cert age, button count, etc.) → retrain LR
+  Experiment 2: Replace LR with XGBoost → compare accuracy
+  Experiment 3: SHAP + RFE feature selection → reduce features → retrain
+  Experiment 4: Add visual combined_score as feature 23 → retrain
+
+
+======================================================================
+  SECTION 2 — CRAWL RESULTS
+======================================================================
+    URLs attempted (phishing)                    100
+    URLs attempted (suspected)                   100
+    Successfully crawled                         143
+      phishing                                   53
+      suspected                                  90
+    Features saved to                            /Users/vijaysamuel/Documents/Phishing_Detection/exp0_features.csv
+
+  ── Feature value ranges (min → max) ──
+
+  Feature                             Phishing              Suspected       
+  ──────────────────────────── ────────────────────── ──────────────────────
+  num_tags                          11.0 – 723.0           9.0 – 8165.0     
+  num_forms                          0.0 – 2.0              0.0 – 14.0      
+  num_inputs                         0.0 – 9.0              0.0 – 75.0      
+  num_password_fields                0.0 – 0.0              0.0 – 2.0       
+  num_scripts                        0.0 – 43.0            1.0 – 142.0      
+  num_iframes                        0.0 – 2.0              0.0 – 23.0      
+  num_images                         0.0 – 58.0            0.0 – 247.0      
+  num_divs                          0.0 – 161.0            0.0 – 2006.0     
+  num_links                         0.0 – 145.0            0.0 – 2348.0     
+  num_external_links                0.0 – 129.0            0.0 – 563.0      
+  external_link_ratio                0.0 – 1.0              0.0 – 1.0       
+  suspicious_keyword_count           0.0 – 4.0              0.0 – 6.0       
+  has_meta_description               0.0 – 1.0              0.0 – 1.0       
+  has_meta_keywords                  0.0 – 1.0              0.0 – 1.0       
+  title_length                      0.0 – 103.0            0.0 – 125.0      
+  num_hidden_elements                0.0 – 32.0             0.0 – 40.0      
+  max_dom_depth                      3.0 – 15.0             2.0 – 33.0      
+  avg_dom_depth                      1.7 – 8.3              1.6 – 18.2      
+  dom_balance                        0.6 – 5.0              0.3 – 9.6       
+  leaf_node_ratio                    0.3 – 0.8              0.4 – 0.9       
+  avg_children_per_node              0.9 – 1.0              0.9 – 1.0       
+  dom_complexity                   18.9 – 2299.7          10.7 – 45891.3    
+
+======================================================================
+  SECTION 3 — FEATURE CATALOGUE  (22 DOM features)
+======================================================================
+
+  #    Feature                        Description
+  ──── ────────────────────────────── ─────────────────────────────────
+  1    num_tags                       Total HTML tags on the page
+  2    num_forms                      <form> elements
+  3    num_inputs                     <input> elements
+  4    num_password_fields            Password-type inputs — strong phishing signal
+  5    num_scripts                    <script> tags
+  6    num_iframes                    <iframe> elements
+  7    num_images                     <img> elements
+  8    num_divs                       <div> elements
+  9    num_links                      Anchor <a> links total
+  10   num_external_links             Links pointing to external domains
+  11   external_link_ratio            external_links / total_links
+  12   suspicious_keyword_count       Count of 10 keywords: verify login account urgent etc.
+  13   has_meta_description           1 if <meta name='description'> exists
+  14   has_meta_keywords              1 if <meta name='keywords'> exists
+  15   title_length                   Character length of <title>
+  16   num_hidden_elements            display:none / visibility:hidden elements
+  17   max_dom_depth                  Deepest nesting level in HTML tree
+  18   avg_dom_depth                  Mean depth across all nodes
+  19   dom_balance                    Std deviation of node depths
+  20   leaf_node_ratio                Proportion of nodes with no children
+  21   avg_children_per_node          Mean child count per node
+  22   dom_complexity                 (total_nodes × max_depth) / (std_depth + 1)
+
+======================================================================
+  END OF EXPERIMENT 0 REPORT
+======================================================================
